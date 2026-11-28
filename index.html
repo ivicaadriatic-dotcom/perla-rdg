@@ -1194,6 +1194,149 @@ body.mob .ap-preg-v{flex:0 0 84px;font-size:11.5px}
 .rate-add:hover{color:#ff9500;border-color:#ff9500}
 .mob-logo{height:30px;width:auto;max-width:58vw;object-fit:contain;display:block;background:none!important;padding:0!important;border-radius:0!important}
 body.mob .mob-brand{gap:0}
+/* ══════════════════════════════════════════════════════════════════
+   v168 — osvježen izgled (samo izgled, bez promjena podataka):
+   sjajni gumbi, prijelazi između rubrika, gradijenti, kartice grafova
+   ══════════════════════════════════════════════════════════════════ */
+:root{
+  --pn-ease:cubic-bezier(.22,1,.36,1); --pn-spring:cubic-bezier(.34,1.56,.64,1);
+  --pn-gloss:linear-gradient(180deg,rgba(255,255,255,.85) 0%,rgba(255,255,255,.28) 48%,rgba(255,255,255,0) 52%);
+  --pn-rim:inset 0 1px 0 rgba(255,255,255,.9),inset 0 -1px 0 rgba(0,0,0,.06),0 1px 2px rgba(15,23,42,.10);
+  --pn-rim-hover:inset 0 1px 0 rgba(255,255,255,.95),inset 0 -1px 0 rgba(0,0,0,.06),0 8px 18px -8px rgba(15,23,42,.30);
+  --pn-card-sheen:linear-gradient(180deg,rgba(255,255,255,.65),rgba(255,255,255,0) 96px);
+  --pn-spektar:linear-gradient(90deg,rgba(10,132,255,0),#0a84ff 22%,#5e5ce6 45%,#bf5af2 66%,#ff375f 84%,rgba(255,55,95,0));
+}
+html[data-theme="dark"]{
+  --pn-gloss:linear-gradient(180deg,rgba(255,255,255,.17) 0%,rgba(255,255,255,.05) 48%,rgba(255,255,255,0) 52%);
+  --pn-rim:inset 0 1px 0 rgba(255,255,255,.16),inset 0 -1px 0 rgba(0,0,0,.30),0 1px 2px rgba(0,0,0,.40);
+  --pn-rim-hover:inset 0 1px 0 rgba(255,255,255,.22),inset 0 -1px 0 rgba(0,0,0,.30),0 10px 22px -8px rgba(0,0,0,.65);
+  --pn-card-sheen:linear-gradient(180deg,rgba(255,255,255,.06),rgba(255,255,255,0) 120px);
+}
+
+/* ── Sjajni gumbi ── */
+.hbtn,.header .hbtn,.theme-toggle,.pst-btn,.ap-btn,.add-btn,.mob-chip,.hd-alarm button{
+  background-image:var(--pn-gloss)!important;box-shadow:var(--pn-rim);
+  transition:transform .26s var(--pn-spring),box-shadow .26s var(--pn-ease),filter .2s var(--pn-ease),background-color .2s var(--pn-ease),color .2s var(--pn-ease)}
+.hbtn:active,.theme-toggle:active,.pst-btn:active,.ap-btn:active,.add-btn:active,.mob-chip:active,.hd-alarm button:active{
+  transform:scale(.955);filter:brightness(.96);transition-duration:.09s}
+.pst-btn:hover{opacity:1}
+@media (hover:hover){
+  .hbtn:hover,.theme-toggle:hover,.pst-btn:hover,.ap-btn:hover,.add-btn:hover,.hd-alarm button:hover{
+    transform:translateY(-1px);filter:brightness(1.04);box-shadow:var(--pn-rim-hover)}
+}
+
+/* Glavni (plavi) i zeleni gumbi — puni sjaj */
+.hbtn.blu,.hbtn[style*="background:var(--nav-600)"],.hbtn[style*="background:var(--nav-800)"],.hbtn[style*="background:var(--blue)"],
+.pst-btn.pri,.ap-btn.pri,.mob-new,.mob-fab,.hbtn.grn{
+  position:relative;overflow:hidden;color:#fff!important;text-shadow:0 1px 0 rgba(0,40,110,.28);
+  background-image:linear-gradient(180deg,rgba(255,255,255,.46) 0%,rgba(255,255,255,.14) 49%,rgba(255,255,255,0) 51%,rgba(0,20,90,.20) 100%)!important;
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.55),inset 0 -1px 0 rgba(0,30,90,.32),0 1px 2px rgba(0,60,160,.35),0 10px 22px -8px rgba(0,122,255,.65)!important;
+  transition:transform .26s var(--pn-spring),box-shadow .26s var(--pn-ease),filter .2s var(--pn-ease)}
+.hbtn.grn{text-shadow:0 1px 0 rgba(0,80,30,.28);
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.55),inset 0 -1px 0 rgba(0,70,25,.30),0 1px 2px rgba(20,120,50,.35),0 10px 22px -8px rgba(52,199,89,.65)!important}
+.mob-new:active,.mob-fab:active{filter:brightness(.95)}
+@media (hover:hover){
+  .hbtn.blu:hover,.hbtn[style*="background:var(--nav-600)"]:hover,.hbtn[style*="background:var(--nav-800)"]:hover,.hbtn[style*="background:var(--blue)"]:hover,
+  .pst-btn.pri:hover,.ap-btn.pri:hover,.mob-new:hover{
+    filter:brightness(1.07) saturate(1.08);
+    box-shadow:inset 0 1px 0 rgba(255,255,255,.6),inset 0 -1px 0 rgba(0,30,90,.32),0 2px 4px rgba(0,60,160,.35),0 16px 30px -10px rgba(0,122,255,.8)!important}
+  .hbtn.grn:hover{filter:brightness(1.07) saturate(1.08)}
+}
+/* odsjaj koji prijeđe preko gumba */
+.hbtn.blu::after,.hbtn[style*="background:var(--nav-600)"]::after,.hbtn[style*="background:var(--nav-800)"]::after,.hbtn[style*="background:var(--blue)"]::after,
+.pst-btn.pri::after,.ap-btn.pri::after,.mob-new::after,.hbtn.grn::after{
+  content:'';position:absolute;top:0;bottom:0;left:-70%;width:46%;pointer-events:none;opacity:0;transform:skewX(-20deg);
+  background:linear-gradient(100deg,rgba(255,255,255,0),rgba(255,255,255,.55),rgba(255,255,255,0))}
+@media (hover:hover){
+  .hbtn.blu:hover::after,.hbtn[style*="background:var(--nav-600)"]:hover::after,.hbtn[style*="background:var(--nav-800)"]:hover::after,.hbtn[style*="background:var(--blue)"]:hover::after,
+  .pst-btn.pri:hover::after,.ap-btn.pri:hover::after,.mob-new:hover::after,.hbtn.grn:hover::after{animation:pnOdsjaj .8s var(--pn-ease)}
+}
+@keyframes pnOdsjaj{0%{left:-70%;opacity:0}18%{opacity:1}100%{left:130%;opacity:0}}
+
+/* ── Ikone u obojenim pločicama — staklasti sjaj ── */
+.hd-ico,.mob-kpi-i,.ap-tile,.pst-ico,.al-icon,.hd-alarm .hd-al-ico{
+  background-image:linear-gradient(165deg,rgba(255,255,255,.58) 0%,rgba(255,255,255,.16) 46%,rgba(255,255,255,0) 50%,rgba(0,0,0,.14) 100%)!important;
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.6),inset 0 -1px 0 rgba(0,0,0,.16),0 7px 14px -7px rgba(0,0,0,.45);
+  transition:transform .35s var(--pn-spring)}
+@media (hover:hover){
+  .hd-card:hover .hd-ico,.hd-kpi:hover .hd-ico,.ap-row:hover .ap-tile{transform:scale(1.08) rotate(-4deg)}
+}
+
+/* ── Kartice: gornji odsjaj, podizanje i spektar na vrhu ── */
+.card,.kpi-card,.ceo-card,.chart-card,.chart-card-wide,.fc-card,.hd-kpi,.hd-card,.hd-side,.mob-card,.mob-kpi,.al-card{
+  background-image:var(--pn-card-sheen)!important;
+  transition:transform .35s var(--pn-ease),box-shadow .35s var(--pn-ease),border-color .35s var(--pn-ease)}
+.chart-card,.chart-card-wide,.hd-kpi{position:relative}
+.chart-card::after,.chart-card-wide::after,.hd-kpi::after{
+  content:'';position:absolute;left:22px;right:22px;top:-1px;height:2px;border-radius:2px;pointer-events:none;
+  background:var(--pn-spektar);opacity:0;transform:scaleX(.55);transition:opacity .45s var(--pn-ease),transform .6s var(--pn-ease)}
+@media (hover:hover){
+  .chart-card:hover,.chart-card-wide:hover,.hd-kpi:hover{transform:translateY(-2px);
+    box-shadow:0 1px 2px rgba(0,0,0,.05),0 18px 40px -14px rgba(15,23,42,.22)}
+  html[data-theme="dark"] .chart-card:hover,html[data-theme="dark"] .chart-card-wide:hover,html[data-theme="dark"] .hd-kpi:hover{
+    box-shadow:0 1px 2px rgba(0,0,0,.4),0 22px 44px -14px rgba(0,0,0,.7)}
+  .chart-card:hover::after,.chart-card-wide:hover::after,.hd-kpi:hover::after{opacity:1;transform:scaleX(1)}
+}
+.chart-title{display:flex;align-items:center;gap:9px}
+.chart-title::before{content:'';width:4px;height:15px;border-radius:3px;flex:0 0 4px;
+  background:linear-gradient(180deg,#0a84ff,#bf5af2 60%,#ff375f)}
+
+/* vodoravne trake (najveći troškovi) */
+#topTroskoviList div[style*="height:6px"]{height:8px!important;border-radius:6px!important}
+#topTroskoviList div[style*="height:6px"]>div{border-radius:6px;
+  background-image:linear-gradient(90deg,rgba(255,255,255,0),rgba(255,255,255,.42))!important;
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.35);animation:pnTraka .9s var(--pn-ease) backwards;transform-origin:left center}
+@keyframes pnTraka{from{transform:scaleX(0)}to{transform:scaleX(1)}}
+
+/* ── Prijelaz između rubrika ── */
+@keyframes pnRubrikaUlaz{from{opacity:0;transform:translate3d(0,16px,0) scale(.994)}to{opacity:1;transform:none}}
+@keyframes pnRubrikaUlazMob{from{opacity:0;transform:translate3d(0,10px,0)}to{opacity:1;transform:none}}
+.tab-pane.active{animation:pnRubrikaUlaz .46s var(--pn-ease) backwards}
+body.mob .tab-pane.active{animation:pnRubrikaUlazMob .32s var(--pn-ease) backwards}
+#headerSub{animation:pnNaslov .4s var(--pn-ease)}
+@keyframes pnNaslov{from{opacity:0;transform:translate3d(-6px,0,0)}to{opacity:1;transform:none}}
+
+/* ── Bočni izbornik ── */
+.nav-i{transition:background .3s var(--pn-ease),color .2s var(--pn-ease),transform .3s var(--pn-spring),box-shadow .3s var(--pn-ease)}
+.nav-i:active{transform:scale(.975)}
+.nav-i.on{background:linear-gradient(90deg,rgba(255,255,255,.2),rgba(255,255,255,.07))!important;
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.2),inset 0 0 0 .5px rgba(255,255,255,.1),0 8px 18px -10px rgba(0,0,0,.6)}
+.nav-i.on::before{background:linear-gradient(180deg,#ffe7a0,var(--gold))!important;box-shadow:0 0 12px rgba(200,169,81,.75);animation:pnOznaka .4s var(--pn-spring)}
+@keyframes pnOznaka{from{transform:scaleY(.2);opacity:0}to{transform:scaleY(1);opacity:1}}
+@media (hover:hover){ .nav-i:not(.on):hover{transform:translateX(3px)} }
+
+/* ── Izbor mjeseci i oznake ── */
+.mbtn{transition:background .28s var(--pn-ease),color .2s var(--pn-ease),box-shadow .28s var(--pn-ease),transform .2s var(--pn-spring)}
+.mbtn:active{transform:scale(.94)}
+.mbtn.act{background-image:var(--pn-gloss)!important;box-shadow:var(--pn-rim)}
+.chip{background-image:var(--pn-card-sheen)!important;transition:transform .26s var(--pn-spring),box-shadow .26s var(--pn-ease)}
+.chip:active{transform:scale(.96)}
+@media (hover:hover){ .chip:hover{transform:translateY(-2px)} }
+
+/* ── Mobilna traka ── */
+.mob-tab{position:relative;transition:color .25s var(--pn-ease),transform .22s var(--pn-spring)}
+.mob-tab svg{position:relative;z-index:1;transition:transform .4s var(--pn-spring)}
+.mob-tab span{position:relative;z-index:1}
+.mob-tab:active{transform:scale(.92)}
+.mob-tab.on svg{transform:translateY(-1px) scale(1.14)}
+.mob-tab.on::before{content:'';position:absolute;top:8px;left:50%;width:52px;height:30px;margin-left:-26px;border-radius:15px;
+  background:linear-gradient(180deg,rgba(0,122,255,.20),rgba(0,122,255,.07));box-shadow:inset 0 1px 0 rgba(255,255,255,.35);
+  animation:pnKapsula .42s var(--pn-spring)}
+html[data-theme="dark"] .mob-tab.on::before{background:linear-gradient(180deg,rgba(10,132,255,.32),rgba(10,132,255,.12));box-shadow:inset 0 1px 0 rgba(255,255,255,.12)}
+@keyframes pnKapsula{from{opacity:0;transform:scale(.5)}to{opacity:1;transform:scale(1)}}
+.mob-card,.mob-kpi,.mob-act{transition:transform .22s var(--pn-spring),box-shadow .3s var(--pn-ease)}
+.mob-link:active,.mob-act:active{transform:scale(.975)}
+
+/* Bez animacija kad ih korisnik isključi u sustavu, i pri ispisu */
+@media (prefers-reduced-motion: reduce){
+  .tab-pane.active,body.mob .tab-pane.active,#headerSub,.nav-i.on::before,.mob-tab.on::before,#topTroskoviList div[style*="height:6px"]>div{animation:none!important}
+  .hbtn,.pst-btn,.ap-btn,.add-btn,.mob-chip,.theme-toggle,.nav-i,.mbtn,.chip,.mob-tab,.mob-tab svg,.hd-ico,.chart-card,.chart-card-wide,.hd-kpi{transition:none!important}
+}
+@media print{
+  .tab-pane.active,#headerSub{animation:none!important}
+  .chart-card::after,.chart-card-wide::after,.hd-kpi::after,.chart-title::before{display:none!important}
+}
+
 </style>
 </head>
 <body>
@@ -1206,7 +1349,7 @@ body.mob .mob-brand{gap:0}
     </div>
   </div>
   <div id="nav"></div>
-  <div class="side-f">&#169; Perla Note 2026 &middot; <span id="verOznaka">v166</span></div>
+  <div class="side-f">&#169; Perla Note 2026 &middot; <span id="verOznaka">v168</span></div>
 </div>
 <div id="main">
 <div id="sideOverlay" onclick="toggleSidebar()"></div>
@@ -1290,6 +1433,7 @@ body.mob .mob-brand{gap:0}
 <script>
 // Onemogući Chart.js animacije — uzrokuju tresenje na Androidu
 if (typeof Chart !== 'undefined') {
+  window.PN_ANIM_IZV = {animations: Chart.defaults.animations, transitions: Chart.defaults.transitions};   // za ulaznu animaciju (v168)
   Chart.defaults.animation = false;
   Chart.defaults.animations = {};
   Chart.defaults.transitions = {};
@@ -1336,9 +1480,320 @@ if (typeof Chart !== 'undefined') {
   });
 }
 // ═══════════════════════════════════════════
+// SKIN GRAFOVA (v168) — samo izgled. Podatke, izračune i spremanje NE dira:
+// boje koje grafovi dobiju iz koda pretvara u gradijente, dodaje sjaj i oznaku
+// mjeseca pod pokazivačem. Radi kao dodatak Chart.js-u za sve grafove odjednom.
+// ═══════════════════════════════════════════
+(function(){
+  if (typeof Chart==='undefined' || window.PN_BEZ_GRAFOVA || !Chart.register || !Chart.overrides) return;
+
+  function tamna(){ return document.documentElement.getAttribute('data-theme')==='dark'; }
+  function boja(c){                       // 'rgba(..)' ili '#hex' -> [r,g,b,a]
+    if (typeof c!=='string') return null;
+    var m=c.match(/^rgba?\(\s*([\d.]+)[\s,]+([\d.]+)[\s,]+([\d.]+)(?:[\s,\/]+([\d.]+))?\s*\)$/i);
+    if (m) return [+m[1],+m[2],+m[3], m[4]==null?1:+m[4]];
+    m=c.match(/^#([0-9a-f]{3}|[0-9a-f]{6}|[0-9a-f]{8})$/i);
+    if (!m) return null;
+    var h=m[1]; if (h.length===3) h=h[0]+h[0]+h[1]+h[1]+h[2]+h[2];
+    return [parseInt(h.slice(0,2),16),parseInt(h.slice(2,4),16),parseInt(h.slice(4,6),16), h.length===8?parseInt(h.slice(6,8),16)/255:1];
+  }
+  // Stare boje grafova -> Appleove sustavske boje (svijetla, tamna tema)
+  var PALETA={
+    '34,197,94':[[52,199,89],[48,209,88]],   '52,199,89':[[52,199,89],[48,209,88]],  '22,163,74':[[52,199,89],[48,209,88]],
+    '239,68,68':[[255,59,48],[255,69,58]],   '220,38,38':[[255,59,48],[255,69,58]],  '255,59,48':[[255,59,48],[255,69,58]],
+    '245,158,11':[[255,149,0],[255,159,10]], '234,88,12':[[255,149,0],[255,159,10]],
+    '139,92,246':[[175,82,222],[191,90,242]]
+  };
+  function prevedi(c){
+    var b=boja(c); if (!b) return null;
+    var k=b[0]+','+b[1]+','+b[2];
+    if (k==='226,229,236') return tamna() ? [118,118,128,.28] : [118,118,128,.16];   // prazan prsten
+    var p=PALETA[k]; if (p) { p=p[tamna()?1:0]; return [p[0],p[1],p[2],b[3]]; }
+    return b;
+  }
+  function rgba(b,a){ return 'rgba('+Math.round(b[0])+','+Math.round(b[1])+','+Math.round(b[2])+','+(a==null?b[3]:a)+')'; }
+  function svjetlija(b,t){ return [b[0]+(255-b[0])*t, b[1]+(255-b[1])*t, b[2]+(255-b[2])*t, b[3]]; }
+  function odaberi(raw,i){ return Array.isArray(raw) ? raw[(i||0)%raw.length] : raw; }
+  function tipDs(chart,ds){ return ds.type || chart.config.type; }
+  function nasa(f){ return typeof f==='function' && f._pn; }
+  function oznaci(f){ f._pn=true; return f; }
+  function predmem(chart,kljuc,napravi){
+    var g=chart._pnG || (chart._pnG={});
+    return g[kljuc] || (g[kljuc]=napravi());
+  }
+  var POTPIS=[[10,132,255],[94,92,230],[191,90,242],[255,55,95]];   // plava -> ljubičasta -> ružičasta
+
+  // ── stupci ──
+  function stupacBoja(ds){
+    return oznaci(function(ctx){
+      var c=odaberi(ds._pnBg, ctx.dataIndex), b=prevedi(c);
+      if (!b) return c;
+      var ch=ctx.chart, ca=ch.chartArea;
+      if (!ca) return rgba(b);
+      var meta=ch.getDatasetMeta(ctx.datasetIndex), vs=meta && meta.vScale;
+      var v=ctx.parsed ? ctx.parsed.y : null;
+      if (!vs || v==null || isNaN(v)) return rgba(b);
+      var p1=Math.round(vs.getPixelForValue(v)), p0=Math.round(vs.getBasePixel());
+      if (Math.abs(p1-p0)<2) return rgba(b);
+      return predmem(ch, 's|'+c+'|'+p1+'|'+p0, function(){
+        var g=ch.ctx.createLinearGradient(0,p1,0,p0);
+        g.addColorStop(0, rgba(svjetlija(b,.16)));
+        g.addColorStop(.45, rgba(b));
+        g.addColorStop(1, rgba(b, b[3]*(tamna()?.38:.55)));
+        return g;
+      });
+    });
+  }
+  function stupacHover(ds){
+    return oznaci(function(ctx){
+      var c=odaberi(ds._pnBg, ctx.dataIndex), b=prevedi(c);
+      return b ? rgba(svjetlija(b,.12), Math.min(1,b[3]+.1)) : c;
+    });
+  }
+  // ── linije ──
+  function linijaJedina(chart){
+    var n=0; chart.data.datasets.forEach(function(d){ if (tipDs(chart,d)==='line') n++; });
+    return n===1 && chart.data.datasets.length===1;
+  }
+  function linijaBoja(ds){
+    return oznaci(function(ctx){
+      var ch=ctx.chart, ca=ch.chartArea, b=prevedi(ds._pnBc);
+      if (!linijaJedina(ch)) return b ? rgba(b) : ds._pnBc;
+      if (!ca) return rgba(POTPIS[2],1);
+      return predmem(ch, 'l|'+ca.left+'|'+ca.right, function(){
+        var g=ch.ctx.createLinearGradient(ca.left,0,ca.right,0);
+        POTPIS.forEach(function(p,i){ g.addColorStop(i/(POTPIS.length-1), rgba(p,1)); });
+        return g;
+      });
+    });
+  }
+  function linijaIspuna(ds){
+    return oznaci(function(ctx){
+      var ch=ctx.chart, ca=ch.chartArea;
+      var b=linijaJedina(ch) ? [120,100,246,1] : (prevedi(ds._pnBc) || prevedi(ds._pnBg));
+      if (!b) return ds._pnBg;
+      if (!ca) return rgba(b,.12);
+      return predmem(ch, 'f|'+rgba(b,1)+'|'+ca.top+'|'+ca.bottom, function(){
+        var g=ch.ctx.createLinearGradient(0,ca.top,0,ca.bottom);
+        g.addColorStop(0, rgba(b, tamna()?.34:.26));
+        g.addColorStop(.6, rgba(b,.08));
+        g.addColorStop(1, rgba(b,0));
+        return g;
+      });
+    });
+  }
+  // ── prsten ──
+  function prstenBoja(ds){
+    return oznaci(function(ctx){
+      var c=odaberi(ds._pnBg, ctx.dataIndex), b=prevedi(c);
+      if (!b) return c;
+      var ch=ctx.chart, ca=ch.chartArea;
+      if (!ca || b[3]<.5) return rgba(b);
+      return predmem(ch, 'p|'+c+'|'+ca.left+'|'+ca.top+'|'+ca.right+'|'+ca.bottom, function(){
+        var g=ch.ctx.createLinearGradient(ca.left,ca.top,ca.right,ca.bottom);
+        g.addColorStop(0, rgba(svjetlija(b,.30)));
+        g.addColorStop(.55, rgba(b));
+        g.addColorStop(1, rgba([b[0]*.86,b[1]*.86,b[2]*.86,b[3]]));
+        return g;
+      });
+    });
+  }
+  // Puna (negradijentna) boja skupa podataka — za legendu i oblačić s vrijednostima
+  function puna(chart, di, i){
+    var ds=chart.data.datasets[di]; if (!ds) return '#8e8e93';
+    var t=tipDs(chart,ds), c;
+    if (t==='line') { if (linijaJedina(chart)) return rgba(POTPIS[2],1); c=ds._pnBc!==undefined ? ds._pnBc : ds.borderColor; }
+    else c=odaberi(ds._pnBg!==undefined ? ds._pnBg : ds.backgroundColor, i);
+    var b=prevedi(c);
+    return b ? rgba(b, Math.max(b[3],.9)) : (typeof c==='string' ? c : '#8e8e93');
+  }
+
+  function obuci(chart){
+    chart._pnG={};                                   // gradijenti ovise o veličini grafa
+    (chart.data.datasets||[]).forEach(function(ds){
+      var t=tipDs(chart,ds);
+      if (t==='bar') {
+        if (!nasa(ds.backgroundColor)) {
+          if (typeof ds.backgroundColor==='function') return;      // vlastita funkcija — ne diramo
+          ds._pnBg=ds.backgroundColor; ds.backgroundColor=stupacBoja(ds);
+          ds.hoverBackgroundColor=stupacHover(ds);
+        }
+        if (!ds._pnObucen) {
+          ds._pnObucen=true;
+          if (ds.borderRadius==null || ds.borderRadius<8) ds.borderRadius=8;
+          if (ds.maxBarThickness==null) ds.maxBarThickness=46;
+          if (typeof ds.borderColor==='string') { var bb=prevedi(ds.borderColor); if (bb) ds.borderColor=rgba(bb); }
+        }
+      } else if (t==='line') {
+        if (!nasa(ds.borderColor)) {
+          if (typeof ds.borderColor==='function') return;
+          ds._pnBc=ds.borderColor; ds.borderColor=linijaBoja(ds);
+          ds.pointBorderColor=ds.borderColor; ds.pointHoverBorderColor=ds.borderColor;
+          ds.pointBackgroundColor=oznaci(function(){ return tamna() ? '#132239' : '#ffffff'; });
+          ds.pointHoverBackgroundColor='#ffffff';
+        }
+        if (ds.fill && !nasa(ds.backgroundColor) && typeof ds.backgroundColor!=='function') {
+          ds._pnBg=ds.backgroundColor; ds.backgroundColor=linijaIspuna(ds);
+        }
+        if (!ds._pnObucen) {
+          ds._pnObucen=true;
+          ds.borderWidth=2.5; ds.borderCapStyle='round'; ds.borderJoinStyle='round';
+          if (ds.cubicInterpolationMode==null) ds.cubicInterpolationMode='monotone';
+          ds.pointRadius=(ds.pointRadius>0) ? 3 : 0; ds.pointBorderWidth=2;
+          ds.pointHoverRadius=6; ds.pointHoverBorderWidth=3;
+        }
+      } else if (t==='doughnut' || t==='pie') {
+        if (!nasa(ds.backgroundColor)) {
+          if (typeof ds.backgroundColor==='function') return;
+          ds._pnBg=ds.backgroundColor; ds.backgroundColor=prstenBoja(ds);
+          ds.hoverBackgroundColor=stupacHover(ds);
+        }
+        if (!ds._pnObucen) {
+          ds._pnObucen=true;
+          var vise=(ds.data||[]).length>1;
+          if (vise && (ds.borderRadius==null || ds.borderRadius<6)) ds.borderRadius=6;
+          if (vise && ds.spacing==null) ds.spacing=3;
+        }
+      }
+    });
+  }
+
+  Chart.register({
+    id:'pnSkin',
+    beforeUpdate:function(chart){ try { obuci(chart); } catch(e){} },
+    // Traka (stupci) odnosno okomita crta (linija) pod pokazivačem
+    beforeDatasetsDraw:function(chart){
+      try {
+        var akt=chart.getActiveElements ? chart.getActiveElements() : [];
+        var ca=chart.chartArea, xs=chart.scales && chart.scales.x;
+        if (!akt.length || !ca || !xs || chart.config.type==='doughnut' || chart.config.type==='pie') return;
+        var x=akt[0].element.x, c=chart.ctx, n=(chart.data.labels||[]).length||1;
+        c.save();
+        if (chart.config.type==='bar') {
+          var w=Math.max(18, (ca.right-ca.left)/n*.86), r=10;
+          c.fillStyle=tamna() ? 'rgba(255,255,255,.055)' : 'rgba(60,60,67,.06)';
+          c.beginPath();
+          if (c.roundRect) c.roundRect(x-w/2, ca.top, w, ca.bottom-ca.top, r); else c.rect(x-w/2, ca.top, w, ca.bottom-ca.top);
+          c.fill();
+        } else {
+          var g=c.createLinearGradient(0,ca.top,0,ca.bottom);
+          var k=tamna() ? '255,255,255' : '60,60,67';
+          g.addColorStop(0,'rgba('+k+',0)'); g.addColorStop(.5,'rgba('+k+',.32)'); g.addColorStop(1,'rgba('+k+',0)');
+          c.strokeStyle=g; c.lineWidth=1; c.setLineDash([3,4]);
+          c.beginPath(); c.moveTo(x,ca.top); c.lineTo(x,ca.bottom); c.stroke();
+        }
+        c.restore();
+      } catch(e){}
+    },
+    // Meki sjaj ispod stupaca i linija
+    beforeDatasetDraw:function(chart,args){
+      var c=chart.ctx; c.save(); chart._pnSpremljeno=(chart._pnSpremljeno||0)+1;
+      try {
+        var ds=chart.data.datasets[args.index], t=tipDs(chart,ds), b=null;
+        if (t==='line') b=linijaJedina(chart) ? POTPIS[2] : prevedi(ds._pnBc);
+        else if (t==='bar' && !Array.isArray(ds._pnBg)) b=prevedi(ds._pnBg);
+        if (b && (b[3]==null || b[3]>.5)) {
+          c.shadowColor=rgba(b, tamna() ? .45 : .28);
+          c.shadowBlur=t==='line' ? 14 : 12;
+          c.shadowOffsetY=t==='line' ? 6 : 3;
+        }
+      } catch(e){}
+    },
+    afterDatasetDraw:function(chart){
+      if (chart._pnSpremljeno>0) { chart._pnSpremljeno--; chart.ctx.restore(); }
+    }
+  });
+
+  // ── zajedničke postavke izgleda ──
+  var D=Chart.defaults;
+  try {
+    D.locale='hr-HR';
+    D.scale.grid.drawTicks=false;
+    D.scale.border=D.scale.border||{}; D.scale.border.display=false; D.scale.border.dash=[3,5];
+    D.scale.ticks.padding=8;
+    if (D.scales && D.scales.category) D.scales.category.grid={display:false};
+    D.elements.bar.borderRadius=8;
+    D.elements.arc.borderWidth=0;
+    var T=D.plugins.tooltip;
+    T.backgroundColor='rgba(22,24,34,.9)'; T.borderColor='rgba(255,255,255,.14)'; T.borderWidth=1;
+    T.padding=12; T.cornerRadius=14; T.caretSize=6; T.caretPadding=8; T.boxPadding=6;
+    T.titleFont={weight:'600', size:12}; T.bodyFont={size:12}; T.titleMarginBottom=8; T.bodySpacing=6;
+    T.usePointStyle=true; T.boxWidth=8; T.boxHeight=8;
+    T.callbacks=T.callbacks||{};
+    T.callbacks.labelColor=function(it){
+      var c=puna(it.chart, it.datasetIndex, it.dataIndex);
+      return {borderColor:c, backgroundColor:c, borderWidth:0};
+    };
+    T.callbacks.labelPointStyle=function(){ return {pointStyle:'circle', rotation:0}; };
+    var L=D.plugins.legend.labels;
+    L.boxWidth=8; L.boxHeight=8; L.padding=16;
+    var staro=L.generateLabels;
+    L.generateLabels=function(chart){
+      var l=staro ? staro.call(this, chart) : [];
+      l.forEach(function(x){
+        if (x.datasetIndex==null) return;
+        var c=puna(chart, x.datasetIndex, 0);
+        x.fillStyle=c; x.strokeStyle=c; x.lineWidth=0; x.pointStyle='circle';
+      });
+      return l;
+    };
+    ['bar','line'].forEach(function(t){
+      Chart.overrides[t]=Chart.overrides[t]||{};
+      Chart.overrides[t].interaction={mode:'index', intersect:false};
+    });
+  } catch(e){}
+
+  // ── ulazna animacija grafova pri promjeni rubrike ──
+  // Samo na računalu: na mobitelu su animacije grafova namjerno isključene
+  // (tresenje na Androidu), i to ostaje tako.
+  window.pnGrafoviUlaz=function(okvir){
+    try {
+      var izv=window.PN_ANIM_IZV;
+      if (!izv || !okvir || document.body.classList.contains('mob')) return;
+      if (!window.matchMedia) return;
+      if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+      if (!matchMedia('(hover: hover) and (pointer: fine)').matches) return;
+      Object.keys(Chart.instances||{}).forEach(function(k){
+        var ch=Chart.instances[k];
+        if (!ch || !ch.canvas || !okvir.contains(ch.canvas)) return;
+        ch.options.animation={duration:900, easing:'easeOutQuart', delay:function(ctx){
+          return (ctx.type==='data' && ctx.mode==='default') ? ctx.dataIndex*26+ctx.datasetIndex*70 : 0;
+        }};
+        ch.options.animations=izv.animations;
+        ch.reset(); ch.update();
+        clearTimeout(ch._pnT);
+        ch._pnT=setTimeout(function(){
+          try { if (ch.canvas && ch.ctx) { ch.options.animation=false; ch.options.animations={}; } } catch(e){}
+        }, 1700);
+      });
+    } catch(e){}
+  };
+})();
+
+// Prijelaz pri promjeni rubrike: naslov i grafovi "u\u0111u" samo kad se rubrika stvarno promijeni
+(function(){
+  var izv=switchTab, zadnja=null;
+  switchTab=function(id){
+    var r=izv.apply(this, arguments);
+    try {
+      if (id!==zadnja) {
+        zadnja=id;
+        var n=document.getElementById('headerSub');
+        if (n) { n.style.animation='none'; void n.offsetWidth; n.style.animation=''; }
+        setTimeout(function(){
+          var o=document.querySelector('.tab-pane.active');
+          if (o && typeof pnGrafoviUlaz==='function') pnGrafoviUlaz(o);
+        }, 70);
+      }
+    } catch(e){}
+    return r;
+  };
+})();
+// ═══════════════════════════════════════════
 // GLOBALS
 // ═══════════════════════════════════════════
-var PN_VERZIJA = 'v166';   // \u2190 podi\u0107i uz svaku novu inacicu (mora se slagati s VERZIJA u sw.js)
+var PN_VERZIJA = 'v168';   // \u2190 podi\u0107i uz svaku novu inacicu (mora se slagati s VERZIJA u sw.js)
+try { document.getElementById('verOznaka').textContent = PN_VERZIJA; } catch(e) {}   // oznaka u kutu uvijek prati PN_VERZIJA
 var MONTHS = ['I','II','III','IV','V','VI','VII','VIII','IX','X','XI','XII'];
 var MNAMES = ['Sije\u010danj','Velja\u010da','O\u017eujak','Travanj','Svibanj','Lipanj','Srpanj','Kolovoz','Rujan','Listopad','Studeni','Prosinac'];
 
@@ -1763,7 +2218,7 @@ function calc26() {
 // ═══════════════════════════════════════════
 var chartU=null, chartP=null, chartR=null, chartD=null, chartS=null;
 
-function cf() { return {family:"'Calibri Light','Calibri','Carlito',sans-serif", size:10}; }
+function cf() { return {size:11}; }   // pismo sustava (zadano u Chart.defaults)
 function makeTooltip() {
   return {callbacks:{label:function(ctx){
     var v = (ctx.raw != null) ? ctx.raw : 0;
@@ -1772,7 +2227,8 @@ function makeTooltip() {
 }
 function makeYAxis() {
   return {ticks:{font:cf(), callback:function(v){
-    return v.toLocaleString('hr-HR',{maximumFractionDigits:0})+'EUR';
+    if (Math.abs(v)>=1000) return (v/1000).toLocaleString('hr-HR',{maximumFractionDigits:1})+'k';
+    return v.toLocaleString('hr-HR',{maximumFractionDigits:0});
   }}};
 }
 
@@ -2550,7 +3006,7 @@ function renderCEO() {
   }
   h+='</div>';
   h+='<div class="sec-title">Forecast graf</div>';
-  h+='<div style="background:#fff;border:1px solid #dee2e6;border-radius:10px;padding:13px;margin-bottom:16px"><canvas id="ceoFC" height="55"></canvas></div>';
+  h+='<div class="chart-card-wide"><canvas id="ceoFC" height="55"></canvas></div>';
   el.innerHTML=h;
 
   var c26d=calc26();
@@ -4700,11 +5156,12 @@ function izvFmt(n){
 // Viđeni retci se pamte za cijeli uvoz, ne samo za jednu datoteku. Banka isti
 // izvod šalje u tri oblika (PDF, HTML, .wri); ako se povuku zajedno, ista bi se
 // transakcija pojavila triput. Isti datum, iznos i opis = isti nalog.
-var IZVOD_VIDJENI={}, IZVOD_DVOSTRUKI=0, IZVOD_SALDA=[];
+var IZVOD_VIDJENI={}, IZVOD_DVOSTRUKI=0, IZVOD_SALDA=[], IZVOD_BROJAC={};
 function izvodOtisak(i){
   return [i&&i.pocetno, i&&i.zavrsno, i&&i.dugovni, i&&i.potrazni].join('|');
 }
 function izvodPocni(dodaj){
+  IZVOD_BROJAC={};   // brojač istovjetnih redaka vrijedi samo unutar jedne datoteke
   if (!dodaj) { PDF_ROWS=[]; PDF_SALDO_INFO=null; IZVOD_VIDJENI={}; IZVOD_DVOSTRUKI=0; IZVOD_SALDA=[]; }
 }
 // Spaja rekapitulacije više izvadaka: početno stanje od prvog, konačno od
@@ -4732,18 +5189,39 @@ function izvodDodajSaldo(novi){
 }
 // Od datuma, iznosa i opisa napravi redak pregleda — s pravilima, uparivanjem
 // s postojećim računima i provjerom je li već proknjižen.
-function izvodRedak(datum, iznos, opis){
+// strojni=true (HTML i .wri): banka je za svaku transakciju dala zaseban redak, pa dva
+// istovjetna retka u istoj datoteci (isti dan, dobavljač i iznos, npr. dva računa
+// Polleo Adria po 349,63) SU DVIJE transakcije. Drugi dobiva ključ s '#2', treći '#3'...
+// Isti izvod u drugom obliku daje iste ključeve, pa se i dalje ne knjiži dvaput.
+// ref = poziv na broj primatelja (npr. 1047) — služi samo za uparivanje s računom.
+function izvodRedak(datum, iznos, opis, strojni, ref){
   var amtAbs=Math.abs(parseFloat(iznos)||0);
   if (!(amtAbs>0)) return null;
   opis=String(opis||'').replace(/\s+/g,' ').trim();
   if (opis.length>70) opis=opis.slice(0,70);
   var kljuc=datum+'|'+amtAbs+'|'+opis.slice(0,20);
+  if (strojni) {
+    IZVOD_BROJAC[kljuc]=(IZVOD_BROJAC[kljuc]||0)+1;
+    if (IZVOD_BROJAC[kljuc]>1) kljuc+='#'+IZVOD_BROJAC[kljuc];
+  }
   if (IZVOD_VIDJENI[kljuc]) { IZVOD_DVOSTRUKI++; return null; }
   IZVOD_VIDJENI[kljuc]=true;
 
   var naucenaKat=pravioZaPartnera(opis);
   var kat=naucenaKat||(iznos<0?'razno':'prihodi26');
   var kandidati=pnKandidati(amtAbs, opis, datum);
+  // Račun koji je u ovom uvozu već uparen s drugim retkom izvoda nije ponuđen ponovno.
+  kandidati=kandidati.filter(function(k){
+    return !PDF_ROWS.some(function(o){ return o.akcija==='upari' && o.cilj && o.cilj.kat===k.kat && o.cilj.mo===k.mo && o.cilj.ri===k.ri; });
+  });
+  // Poziv na broj (npr. 1047) pronađen u nazivu računa ("PONUDA BR:1047/01") — jak signal.
+  if (ref) {
+    var reRef=new RegExp('(^|[^0-9])'+String(ref).replace(/[^0-9]/g,'')+'(?![0-9])');
+    kandidati.forEach(function(k){
+      if (reRef.test(String(k.r.tvrtka||''))) { k.score+=50; k.razlog=(k.razlog?k.razlog+' · ':'')+'poziv na broj '+ref; }
+    });
+    kandidati.sort(function(a,b){ return b.score-a.score; });
+  }
   var podudaranje=(kandidati.length && kandidati[0].score>=75) ? kandidati[0] : null;
   var _p={datum:datum, opis:opis||'(bez opisa)', iznos:iznos};
   var _evid=pnVecEvidentirano(datum, amtAbs);
@@ -4916,7 +5394,11 @@ function parseHtmlIzvod(html, dodaj){
                  .join(' ').replace(/^\d+\s*-\s*/,'').replace(/\s+/g,' ').trim();
     var opis=(naziv+' '+svrha).replace(/\s+/g,' ').trim();
 
-    var rr=izvodRedak(dM[1], iznos, opis);
+    var ref='';
+    izvodHtmlRedci(td[3].innerHTML).forEach(function(z){
+      var mr=z.match(/^HR\d{2}\s+(\d{3,10})$/i); if (mr && !ref) ref=mr[1];
+    });
+    var rr=izvodRedak(dM[1], iznos, opis, true, ref);
     if (rr) PDF_ROWS.push(rr);
   }
   renderPdfPreview();
@@ -4974,7 +5456,7 @@ function parseWriIzvod(text, dodaj){
   if (dug===0 && pot>0) predznak=1;
   izvodDodajSaldo(info);
   stavke.forEach(function(x){
-    var rr=izvodRedak(x.datum, Math.abs(x.iznos)*predznak, x.opis);
+    var rr=izvodRedak(x.datum, Math.abs(x.iznos)*predznak, x.opis, true);
     if (rr) PDF_ROWS.push(rr);
   });
   renderPdfPreview();
@@ -5153,7 +5635,7 @@ function parseXmlIzvod(d, dodaj){
                    nalogaTeret:brTeret, nalogaKorist:brKorist,
                    dugovni:izvFmt(c.dug), potrazni:izvFmt(c.pot)});
   c.stavke.forEach(function(x){
-    var rr=izvodRedak(x.datum, x.iznos, x.opis);
+    var rr=izvodRedak(x.datum, x.iznos, x.opis, true);
     if (rr) PDF_ROWS.push(rr);
   });
   renderPdfPreview();
