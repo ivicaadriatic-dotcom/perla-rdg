@@ -1380,7 +1380,7 @@ body.mob #tab-transakcije .chip::after{display:none}
     </div>
   </div>
   <div id="nav"></div>
-  <div class="side-f">&#169; Perla Note 2026 &middot; <span id="verOznaka">v170</span></div>
+  <div class="side-f">&#169; Perla Note 2026 &middot; <span id="verOznaka">v171</span></div>
 </div>
 <div id="main">
 <div id="sideOverlay" onclick="toggleSidebar()"></div>
@@ -1823,7 +1823,7 @@ if (typeof Chart !== 'undefined') {
 // ═══════════════════════════════════════════
 // GLOBALS
 // ═══════════════════════════════════════════
-var PN_VERZIJA = 'v170';   // \u2190 podi\u0107i uz svaku novu inacicu (mora se slagati s VERZIJA u sw.js)
+var PN_VERZIJA = 'v171';   // \u2190 podi\u0107i uz svaku novu inacicu (mora se slagati s VERZIJA u sw.js)
 try { document.getElementById('verOznaka').textContent = PN_VERZIJA; } catch(e) {}   // oznaka u kutu uvijek prati PN_VERZIJA
 var MONTHS = ['I','II','III','IV','V','VI','VII','VIII','IX','X','XI','XII'];
 var MNAMES = ['Sije\u010danj','Velja\u010da','O\u017eujak','Travanj','Svibanj','Lipanj','Srpanj','Kolovoz','Rujan','Listopad','Studeni','Prosinac'];
@@ -2139,8 +2139,22 @@ function tdSpoji(lok, obl){
         // računala bi se "sama od sebe" vratila na početno.
         if (tdNovijiOd(spoj[poz[id]], r)) spoj[poz[id]]=r;
       });
-      mjeseci.push(spoj.length?spoj:[{datum:'',iznos:0,tvrtka:'',vpl:'',placeno:''}]);
+      mjeseci.push(spoj);
     }
+    // Ista oznaka u dva mjeseca znači da je redak na jednom uređaju premješten
+    // (npr. plaća u mjesec obračuna). Ostaje kasnije uređeni, drugi se izbacuje (v171).
+    var gdje={};
+    for (var m3=0;m3<12;m3++) {
+      mjeseci[m3]=mjeseci[m3].filter(function(r){
+        if (!r || !r.id) return true;
+        var pr=gdje[r.id];
+        if (!pr) { gdje[r.id]={m:m3, r:r}; return true; }
+        if (!tdNovijiOd(pr.r, r)) return false;              // raniji primjerak ostaje
+        var ix=mjeseci[pr.m].indexOf(pr.r); if (ix>=0) mjeseci[pr.m].splice(ix,1);
+        gdje[r.id]={m:m3, r:r}; return true;
+      });
+    }
+    for (var m4=0;m4<12;m4++) if (!mjeseci[m4].length) mjeseci[m4]=[{datum:'',iznos:0,tvrtka:'',vpl:'',placeno:''}];
     rez[k]=mjeseci;
   }
   return rez;
@@ -3450,6 +3464,18 @@ function renderPostavke() {
           '<button type="button" class="pst-btn tint" onclick="uvozKompletanBackup()">'+PST_ICO.up+'<span>Uvezi</span></button></div>' +
         '</div>' +
 
+        (function(){
+          var n=0; try { var pl=pnPlacePlan(); n=pl.selidbe.length+(pl.porez?1:0); } catch(e){}
+          return '<div class="pst-row">' +
+            '<span class="pst-ico sm" style="background:'+(n?'#ff9500':'#34c759')+'">'+(n?PST_ICO.fix:PST_ICO.check)+'</span>' +
+            '<div class="pst-row-txt"><div class="pst-row-t">Pla\u0107e u mjesec obra\u010duna</div>' +
+            '<div class="pst-row-d">Pla\u0107a se vodi u mjesecu za koji je obra\u010dunata, a datum isplate ostaje u nov\u010danom tijeku. Premje\u0161ta ranije proknji\u017eene pla\u0107e; prije toga pokazuje \u0161to se seli kamo.</div></div>' +
+            '<div class="pst-row-a">' + (n
+              ? '<button type="button" class="pst-btn tint org" onclick="pnPlaceAlat()"><span>Pregledaj ('+n+')</span></button>'
+              : '<span class="pst-badge">'+PST_ICO.check+'<span>Uskla\u0111eno</span></span>') + '</div>' +
+          '</div>';
+        })() +
+
         '<div class="pst-row">' +
           '<span class="pst-ico sm" style="background:#007aff">'+PST_ICO.down+'</span>' +
           '<div class="pst-row-txt"><div class="pst-row-t">Izvoz podataka (Excel, PDF, CSV)</div>' +
@@ -4427,7 +4453,10 @@ function pnZapamtiPotpis(p){
 // ═══════════════════════════════════════════
 function pnBrojeviRacuna(t){
   var s=String(t||'').toUpperCase(), out=[], m;
-  var re=/\d{1,7}[-\/]\d{1,7}(?:[-\/]\d{1,7})?/g;
+  // Cijeli niz znamenki (do 20), ne prvih 7. Poziv na broj za plaće i poreze glasi
+  // "1880-<OIB>-<oznaka>": odrezan na 7 znamenki davao je "1880-2688032" — isti svaki
+  // mjesec — pa se nova uplata poreza pripisivala prošlomjesečnom retku (v171).
+  var re=/\d{1,20}[-\/]\d{1,20}(?:[-\/]\d{1,20})?/g;
   while ((m=re.exec(s))!==null) out.push(m[0].replace(/\//g,'-'));
   return out;
 }
@@ -5233,6 +5262,7 @@ function izvodRedak(datum, iznos, opis, strojni, ref){
   var amtAbs=Math.abs(parseFloat(iznos)||0);
   if (!(amtAbs>0)) return null;
   opis=String(opis||'').replace(/\s+/g,' ').trim();
+  var opisPun=opis;                        // "za 11/26" zna biti iza 70. znaka
   if (opis.length>70) opis=opis.slice(0,70);
   var kljuc=datum+'|'+amtAbs+'|'+opis.slice(0,20);
   if (strojni) {
@@ -5264,15 +5294,29 @@ function izvodRedak(datum, iznos, opis, strojni, ref){
   var _evidOpis=_evid ? ('već evidentirano kao rata: '+String(_evid.r.tvrtka||'').slice(0,46)) : '';
   var _mo=parseInt(String(datum).split('.')[1],10)-1;
   if (isNaN(_mo)||_mo<0||_mo>11) _mo=new Date().getMonth();
+  var _moPl=pnMjesecPlace(kat, datum, opisPun);
   return {
     datum:datum, opis:opis||'(bez opisa)', iznos:iznos, kat:kat, naucenaKat:!!naucenaKat,
-    kandidati:kandidati, vecKnjizeno:vecKnjizeno, mjesec:_mo,
+    kandidati:kandidati, vecKnjizeno:vecKnjizeno, mjesec:(_moPl!=null?_moPl:_mo), mjesecIzvoda:_mo, opisPun:opisPun,
     akcija: vecKnjizeno ? 'preskoci' : (podudaranje ? 'upari' : 'nova'),
     cilj: podudaranje ? {kat:podudaranje.kat, mo:podudaranje.mo, ri:podudaranje.ri} : null,
     podudaranjeRazlog: podudaranje ? podudaranje.razlog : '',
     vecRazlog: _evidOpis,
     ukljuci:true, dupliciran:false, podudaranje:podudaranje, ref:ref||''
   };
+}
+// ── Plaće: trošak pripada mjesecu ZA KOJI je plaća obračunata (v171) ──
+// Plaća za studeni isplaćuje se u prosincu: u RDG ide u studeni, a datum isplate
+// (10.12.) ostaje na retku i po njemu ulazi u novčani tijek.
+var PN_KAT_PLACE=['place_mgmt','place_ostali'];
+function pnJePlaca(kat){ return PN_KAT_PLACE.indexOf(kat)>=0; }
+function pnMjesecPlace(kat, datum, opis){
+  if (!pnJePlaca(kat)) return null;
+  var m=String(opis||'').match(/(?:^|\s)za\s+(\d{1,2})\s*\/\s*(?:\d{4}|\d{2})(?!\d)/i);
+  if (m) { var x=parseInt(m[1],10)-1; if (x>=0 && x<12) return x; }
+  var mo=parseInt(String(datum||'').split('.')[1],10)-1;
+  if (isNaN(mo)||mo<0||mo>11) return null;
+  return (mo+11)%12;                       // mjesec prije isplate
 }
 // Naziv retka izvoda za prikaz i za novu stavku: opis banke + poziv na broj (npr. 1047).
 // r.opis se NE mijenja — po njemu se prepoznaje već proknjižen redak u drugom obliku izvoda.
@@ -6014,6 +6058,7 @@ function renderPdfPreview() {
       h+='<select class="pdfKat" data-i="'+i+'" style="font-size:11px;padding:3px 4px;border-radius:7px;border:1px solid var(--sep);background:var(--surface);color:var(--nav-600);font-weight:600">'+pnKatOpcije(r.kat)+'</select>';
       h+='<select class="pdfMo" data-i="'+i+'" style="font-size:11px;padding:3px 4px;border-radius:7px;border:1px solid var(--sep);background:var(--surface);color:var(--label2)">'+pnMjesecOpcije(r.mjesec)+'</select>';
       h+='</div>';
+      if (pnJePlaca(r.kat)) h+='<span style="color:var(--label3);font-size:10px;display:block">pla\u0107a: tro\u0161ak u mjesecu obra\u010duna ('+MNAMES[r.mjesec]+'), isplata '+String(r.datum).slice(0,6)+' u nov\u010danom tijeku</span>';
       if (r.naucenaKat) h+='<span style="color:var(--nav-500);font-size:10px;font-weight:600">&#10003; kategorija zapamćena od prije</span>';
     } else {
       h+='<span style="color:var(--label3)">ne knjiži se</span>';
@@ -6048,6 +6093,10 @@ function renderPdfPreview() {
     sel.addEventListener('change', function(){
       var i=parseInt(this.dataset.i,10);
       PDF_ROWS[i].kat=this.value;
+      if (!PDF_ROWS[i].mjesecRucno) {        // mjesec prati rubriku dok ga korisnik sam ne odabere
+        var _mp=pnMjesecPlace(this.value, PDF_ROWS[i].datum, PDF_ROWS[i].opisPun||PDF_ROWS[i].opis);
+        PDF_ROWS[i].mjesec=(_mp!=null) ? _mp : (PDF_ROWS[i].mjesecIzvoda!=null ? PDF_ROWS[i].mjesecIzvoda : PDF_ROWS[i].mjesec);
+      }
       zapamtiPravilo(PDF_ROWS[i].opis, this.value);
       renderPdfPreview();
     });
@@ -6055,6 +6104,7 @@ function renderPdfPreview() {
   wrap.querySelectorAll('.pdfMo').forEach(function(sel){
     sel.addEventListener('change', function(){
       PDF_ROWS[parseInt(this.dataset.i,10)].mjesec=parseInt(this.value,10);
+      PDF_ROWS[parseInt(this.dataset.i,10)].mjesecRucno=true;
       renderPdfPreview();
     });
   });
@@ -6145,6 +6195,98 @@ function potvrdiPdfUvoz() {
   pnAlert('✓ '+poruka, {title:'Izvod proknjižen'});
   renderRDG();
   if (typeof renderNav==='function') renderNav();
+}
+
+// ═══════════════════════════════════════════
+// PLAĆE U MJESEC OBRAČUNA (v171) — alat u Postavkama, pokreće ga korisnik
+// ═══════════════════════════════════════════
+// U koji mjesec spada redak plaće koji sada stoji u mjesecu `mo`; null = ostaje.
+// Pravilo je namjerno usko (samo jedan mjesec unatrag) i ne može se primijeniti
+// dvaput: premješteni redak više ne stoji u mjesecu svoje isplate.
+function pnPlacaCiljMj(r, mo){
+  var t=String(r.tvrtka||''), x;
+  var m=t.match(/(?:^|\s)za\s+(\d{1,2})\s*\/\s*(?:\d{4}|\d{2})(?!\d)/i) || t.match(/PLA[ĆC]A\s+(\d{1,2})(?!\d)/i);
+  if (m) { x=parseInt(m[1],10)-1; return (x===mo-1) ? x : null; }
+  var d=parseDMY(pnDatumZatvaranja(r)||r.placeno||r.datum); if (!d) return null;
+  return (d.getMonth()===mo && mo>0) ? mo-1 : null;
+}
+// Jednokratni ispravak od 11.12.2026.: porez na dohodak 21,00 s izvoda 070 (10.12.)
+// pripisan je, zbog greške u prepoznavanju broja računa, retku iz studenog.
+function pnPlacePorezIspravak(td, primijeni){
+  var nadjen=null, imaNovi=false, NOVI='POREZ NA DOHODAK - PODSTRANA 1880-26880323172-26344';
+  PN_KAT_PLACE.forEach(function(kat){
+    if (!td[kat]) return;
+    for (var mo=0;mo<12;mo++) (td[kat][mo]||[]).forEach(function(r){
+      var t=String(r.tvrtka||'');
+      if (t.indexOf('1880-26880323172-26344')>=0) imaNovi=true;
+      if (t.indexOf('1880-26880323172-26314')>=0 && Math.abs((parseFloat(r.iznos)||0)-21)<0.01 &&
+          String(pnDatumZatvaranja(r)||'').indexOf('10.12')===0) nadjen={kat:kat, mo:mo, r:r};
+    });
+  });
+  if (!nadjen) return false;
+  var r=nadjen.r;
+  r.uplate=[{d:'10.11.', i:21, izv:1, ref:r.tvrtka}]; r.placeno='10.11.'; r.izvod=1; r.mt=Date.now();
+  if (!imaNovi) td[nadjen.kat][11].push({datum:'10.12.', iznos:21, tvrtka:NOVI, vpl:'', placeno:'10.12.', izvod:1,
+    uplate:[{d:'10.12.', i:21, izv:1, ref:NOVI}]});
+  if (primijeni) {
+    try {                                   // redak postoji — s popisa obrisanih miče se njegov sadržajni ključ
+      var kk=tdKljucRetka(r), prije=TD_OBRISANO.length;
+      TD_OBRISANO=TD_OBRISANO.filter(function(x){ return x && x.k!==kk; });
+      if (TD_OBRISANO.length!==prije) { localStorage.setItem('pn_td_obrisano', JSON.stringify(TD_OBRISANO)); if (typeof pnSyncOznaci==='function') pnSyncOznaci('pn_td_obrisano'); }
+      pnZapamtiPotpis(pnPotpisIzvoda({datum:'10.11.2026', iznos:21, opis:r.tvrtka}));
+    } catch(e){}
+  }
+  return true;
+}
+function pnPlaceSelidbe(td){
+  var out=[];
+  PN_KAT_PLACE.forEach(function(kat){
+    if (!td[kat]) return;
+    for (var mo=0;mo<12;mo++) (td[kat][mo]||[]).forEach(function(r){
+      if (tdPrazanRedak(r)) return;
+      var c=pnPlacaCiljMj(r, mo);
+      if (c!=null && c!==mo) out.push({kat:kat, iz:mo, u:c, r:r});
+    });
+  });
+  return out;
+}
+function pnPlacePlan(){
+  var kopija=JSON.parse(JSON.stringify(TD));
+  var porez=pnPlacePorezIspravak(kopija, false);
+  return {porez:porez, selidbe:pnPlaceSelidbe(kopija)};
+}
+function pnPlaceAlat(){
+  var plan=pnPlacePlan();
+  if (!plan.porez && !plan.selidbe.length) { pnAlert('Sve plaće već stoje u mjesecu obračuna.', {title:'Plaće u mjesec obračuna', kind:'ok'}); return; }
+  var grupe={}, red=[], ukupno=0;
+  plan.selidbe.forEach(function(s){
+    var k=s.iz+'>'+s.u; if (!grupe[k]) { grupe[k]={iz:s.iz, u:s.u, n:0, z:0}; red.push(k); }
+    grupe[k].n++; grupe[k].z+=parseFloat(s.r.iznos)||0; ukupno+=parseFloat(s.r.iznos)||0;
+  });
+  var t='';
+  if (plan.porez) t+='Ispravak: porez na dohodak 21,00 EUR s izvoda od 10.12. odvaja se od retka iz studenog i postaje zasebna stavka.\n\n';
+  t+='Premješta se '+plan.selidbe.length+' '+izvMn(plan.selidbe.length,'stavka','stavke','stavki')+' ('+fmt2(ukupno)+' EUR):\n';
+  red.forEach(function(k){ var g=grupe[k]; t+=MNAMES[g.iz]+' → '+MNAMES[g.u]+':  '+fmt2(g.z)+' EUR  ('+g.n+' '+izvMn(g.n,'stavka','stavke','stavki')+')\n'; });
+  t+='\nDatumi isplate i novčani tijek ostaju isti. Mijenja se samo mjesec u kojem je trošak prikazan u RDG-u.';
+  pnConfirm(t, {title:'Plaće u mjesec obračuna', ok:'Premjesti'}).then(function(da){
+    if (!da) return;
+    pnPlacePorezIspravak(TD, true);
+    var sel=pnPlaceSelidbe(TD), sad=Date.now();
+    sel.forEach(function(s){
+      var lista=TD[s.kat][s.iz], ix=lista.indexOf(s.r); if (ix<0) return;
+      lista.splice(ix,1);
+      if (!lista.length) lista.push({datum:'',iznos:0,tvrtka:'',vpl:'',placeno:''});
+      TD[s.kat][s.u]=(TD[s.kat][s.u]||[]).filter(function(x){ return !tdPrazanRedak(x); });
+      s.r.mt=sad;                           // premještaj je izmjena retka: pri spajanju pobjeđuje novi mjesec
+      TD[s.kat][s.u].push(s.r);
+    });
+    PN_KAT_PLACE.forEach(function(kat){ if (TD[kat]) syncTDtoP(kat); });
+    saveAll();
+    try { renderRDG(); } catch(e){}
+    try { if (typeof renderNav==='function') renderNav(); } catch(e){}
+    try { renderPostavke(); } catch(e){}
+    pnAlert('✓ Premješteno: '+sel.length+' '+izvMn(sel.length,'stavka','stavke','stavki')+'. Plaće sada stoje u mjesecu za koji su obračunate.', {title:'Plaće u mjesec obračuna'});
+  });
 }
 
 // ═══════════════════════════════════════════

@@ -1,6 +1,6 @@
 /* PERLA NOTTE RDG — service worker
    Aplikacija radi i bez interneta; podaci ostaju u localStorage preglednika. */
-var VERZIJA = 'pn-rdg-v170';
+var VERZIJA = 'pn-rdg-v171';
 
 var JEZGRA = [
   './',
