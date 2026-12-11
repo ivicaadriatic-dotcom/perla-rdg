@@ -1380,7 +1380,7 @@ body.mob #tab-transakcije .chip::after{display:none}
     </div>
   </div>
   <div id="nav"></div>
-  <div class="side-f">&#169; Perla Note 2026 &middot; <span id="verOznaka">v171</span></div>
+  <div class="side-f">&#169; Perla Note 2026 &middot; <span id="verOznaka">v172</span></div>
 </div>
 <div id="main">
 <div id="sideOverlay" onclick="toggleSidebar()"></div>
@@ -1823,7 +1823,7 @@ if (typeof Chart !== 'undefined') {
 // ═══════════════════════════════════════════
 // GLOBALS
 // ═══════════════════════════════════════════
-var PN_VERZIJA = 'v171';   // \u2190 podi\u0107i uz svaku novu inacicu (mora se slagati s VERZIJA u sw.js)
+var PN_VERZIJA = 'v172';   // \u2190 podi\u0107i uz svaku novu inacicu (mora se slagati s VERZIJA u sw.js)
 try { document.getElementById('verOznaka').textContent = PN_VERZIJA; } catch(e) {}   // oznaka u kutu uvijek prati PN_VERZIJA
 var MONTHS = ['I','II','III','IV','V','VI','VII','VIII','IX','X','XI','XII'];
 var MNAMES = ['Sije\u010danj','Velja\u010da','O\u017eujak','Travanj','Svibanj','Lipanj','Srpanj','Kolovoz','Rujan','Listopad','Studeni','Prosinac'];
@@ -2042,6 +2042,29 @@ function tdZapamtiBrisanje(r){
   try { localStorage.setItem('pn_td_obrisano', JSON.stringify(TD_OBRISANO)); } catch(e){}
   if (typeof pnSyncOznaci==='function') pnSyncOznaci('pn_td_obrisano');
 }
+// Redak koji POSTOJI na ovom uređaju ne smije ostati na popisu obrisanih (v172).
+// Obrisan pa ponovno uvezen redak (isti izvod, isti mjesec) dobije istu oznaku kao
+// obrisani — spajanje bi ga na drugom uređaju odbacilo kao "obrisan" i on bi nestao.
+// Poziva se samo za lokalne podatke, nikad za kopiju iz oblaka.
+function tdOzivi(td){
+  if (!td || !TD_OBRISANO.length) return false;
+  try { tdOsiguraj(td); } catch(e){}
+  var zivi={};
+  for (var k in td) {
+    if (!Object.prototype.hasOwnProperty.call(td,k) || !td[k]) continue;
+    for (var m=0;m<12;m++) (td[k][m]||[]).forEach(function(r){
+      if (tdPrazanRedak(r)) return;
+      if (r.id) zivi[r.id]=1;
+      zivi[tdKljucRetka(r)]=1;
+    });
+  }
+  var prije=TD_OBRISANO.length;
+  TD_OBRISANO=TD_OBRISANO.filter(function(x){ return x && !zivi[x.k]; });
+  if (TD_OBRISANO.length===prije) return false;
+  try { localStorage.setItem('pn_td_obrisano', JSON.stringify(TD_OBRISANO)); } catch(e){}
+  if (typeof pnSyncOznaci==='function') pnSyncOznaci('pn_td_obrisano');
+  return true;
+}
 function tdJeObrisan(k){
   var sad=Date.now();
   for (var i=0;i<TD_OBRISANO.length;i++) {
@@ -2204,6 +2227,7 @@ function getRowVal(k, i) { return (P[k] && P[k][i]) ? parseFloat(P[k][i])||0 : 0
 // ═══════════════════════════════════════════
 function saveAll() {
   try {
+    try { tdOzivi(TD); } catch(e){}
     try { tdOznaciPromjene(TD); } catch(e){}
     localStorage.setItem('pn_td', JSON.stringify(TD));
     localStorage.setItem('pn_rows', JSON.stringify(ROWS));
@@ -9430,6 +9454,7 @@ function pnJednokratniIspravci(){
       // spajanje i tuđa je izmjena mogla biti preglašena.
       localStorage.setItem('pn_td', JSON.stringify(TD));
     }
+    tdOzivi(TD);
   } catch(e){}
   try { pnIspravakPravila(); } catch(e){}
     try { pnIspravakRubrika(); } catch(e){}
