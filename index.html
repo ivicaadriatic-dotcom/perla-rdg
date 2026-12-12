@@ -1380,7 +1380,7 @@ body.mob #tab-transakcije .chip::after{display:none}
     </div>
   </div>
   <div id="nav"></div>
-  <div class="side-f">&#169; Perla Note 2026 &middot; <span id="verOznaka">v172</span></div>
+  <div class="side-f">&#169; Perla Note 2026 &middot; <span id="verOznaka">v173</span></div>
 </div>
 <div id="main">
 <div id="sideOverlay" onclick="toggleSidebar()"></div>
@@ -1823,7 +1823,7 @@ if (typeof Chart !== 'undefined') {
 // ═══════════════════════════════════════════
 // GLOBALS
 // ═══════════════════════════════════════════
-var PN_VERZIJA = 'v172';   // \u2190 podi\u0107i uz svaku novu inacicu (mora se slagati s VERZIJA u sw.js)
+var PN_VERZIJA = 'v173';   // \u2190 podi\u0107i uz svaku novu inacicu (mora se slagati s VERZIJA u sw.js)
 try { document.getElementById('verOznaka').textContent = PN_VERZIJA; } catch(e) {}   // oznaka u kutu uvijek prati PN_VERZIJA
 var MONTHS = ['I','II','III','IV','V','VI','VII','VIII','IX','X','XI','XII'];
 var MNAMES = ['Sije\u010danj','Velja\u010da','O\u017eujak','Travanj','Svibanj','Lipanj','Srpanj','Kolovoz','Rujan','Listopad','Studeni','Prosinac'];
@@ -2086,6 +2086,11 @@ function tdOsiguraj(td){
   var promjena=false;
   for (var k in td) {
     if (!Object.prototype.hasOwnProperty.call(td,k) || !td[k]) continue;
+    // Oznake koje su u rubrici već zauzete. Oznaka se dodjeljuje iz sadržaja u trenutku
+    // prvog spremanja, a sadržaj se poslije mijenja — nova stavka istog početnog
+    // sadržaja dobila bi oznaku postojeće i pri spajanju bi jedna od njih nestala (v173).
+    var zauzete={};
+    for (var mz=0;mz<12;mz++) (td[k][mz]||[]).forEach(function(x){ if (x && x.id) zauzete[x.id]=1; });
     for (var m=0;m<12;m++) {
       var rows=td[k][m]||[], brojac={};
       for (var i=0;i<rows.length;i++) {
@@ -2094,11 +2099,36 @@ function tdOsiguraj(td){
         var osn='t'+tdHash(k+'|'+m+'|'+tdKljucRetka(r));
         brojac[osn]=(brojac[osn]||0)+1;
         var id=(brojac[osn]>1) ? (osn+'_'+brojac[osn]) : osn;
-        if (!r.id) { r.id=id; promjena=true; }
+        if (!r.id) {
+          var n=brojac[osn];
+          while (zauzete[id]) { n++; id=osn+'_'+n; }
+          r.id=id; zauzete[id]=1; promjena=true;
+        }
       }
     }
   }
   return promjena;
+}
+// Stavka koja se prvi put sprema na OVOM uređaju (još nema ni oznaku ni otisak) nastala
+// je upravo sada. Zatečene stavke i dalje dobivaju vrijeme 0 u tdOznaciPromjene.
+function tdNoviRetci(td){
+  if (!td) return;
+  var sad=Date.now();
+  for (var k in td) {
+    if (!Object.prototype.hasOwnProperty.call(td,k) || !td[k]) continue;
+    for (var m=0;m<12;m++) (td[k][m]||[]).forEach(function(r){
+      if (r && !tdPrazanRedak(r) && !r.id && r.fp==null && r.mt==null) r.mt=sad;
+    });
+  }
+}
+// Kad je stavka s tom oznakom (ili sadržajem) obrisana; 0 = nije na popisu.
+function tdVrijemeBrisanja(lista, k){
+  var sad=Date.now(), t=0;
+  for (var i=0;i<(lista||[]).length;i++) {
+    var x=lista[i];
+    if (x && x.k===k && (sad-(x.t||0))<7776000000 && (x.t||0)>t) t=x.t||0;
+  }
+  return t;
 }
 // Otisak sadržaja retka. Mijenja se čim se bilo što u retku promijeni, pa se
 // po njemu prepoznaje da je redak uređen — bez diranja svakog mjesta u kodu
@@ -2135,9 +2165,23 @@ function tdNovijiOd(stari, novi){
   return ((+(novi&&novi.mt)||0) > (+(stari&&stari.mt)||0));
 }
 
-function tdSpoji(lok, obl){
+function tdSpoji(lok, obl, oblObrisano){
   try { tdOsiguraj(lok); tdOsiguraj(obl); } catch(e){}
   var out={}, k;
+  // Stavka je obrisana na drugom uređaju ako je tamo na popisu obrisanih, brisanje je
+  // novije od zadnje izmjene stavke ovdje, i u kopiji iz oblaka je više nema (v173).
+  var uOblaku={};
+  if (oblObrisano && oblObrisano.length) {
+    for (var ko in obl) if (Object.prototype.hasOwnProperty.call(obl,ko) && obl[ko]) {
+      for (var mo0=0;mo0<12;mo0++) (obl[ko][mo0]||[]).forEach(function(x){ if (x && x.id) uOblaku[x.id]=1; });
+    }
+  }
+  var obrisanDrugdje=function(r){
+    if (!oblObrisano || !oblObrisano.length || !r) return false;
+    if (r.id && uOblaku[r.id]) return false;
+    var t=Math.max(r.id ? tdVrijemeBrisanja(oblObrisano, r.id) : 0, tdVrijemeBrisanja(oblObrisano, tdKljucRetka(r)));
+    return t>0 && t>(+(r.mt)||0);
+  };
   for (k in lok) if (Object.prototype.hasOwnProperty.call(lok,k)) out[k]=1;
   for (k in obl) if (Object.prototype.hasOwnProperty.call(obl,k)) out[k]=1;
   var rez={};
@@ -2149,12 +2193,15 @@ function tdSpoji(lok, obl){
         if (tdPrazanRedak(r)) return;
         var id=r.id||('s'+tdKljucRetka(r));
         if (poz[id]!=null) return;
+        if (obrisanDrugdje(r)) return;
         poz[id]=spoj.length; spoj.push(r);
       });
       ((O[m])||[]).forEach(function(r){
         if (tdPrazanRedak(r)) return;
         var id=r.id||('s'+tdKljucRetka(r));
-        if (tdJeObrisan(id) || tdJeObrisan(tdKljucRetka(r))) return;
+        // obrisano ovdje — osim ako je stavka na drugom uređaju nastala ili uređena NAKON brisanja
+        var _tb=Math.max(tdVrijemeBrisanja(TD_OBRISANO, id), tdVrijemeBrisanja(TD_OBRISANO, tdKljucRetka(r)));
+        if (_tb>0 && _tb>=(+(r.mt)||0)) return;
         if (poz[id]==null) { poz[id]=spoj.length; spoj.push(r); return; }
         // Isti redak postoji na oba uređaja. Ostaje onaj koji je KASNIJE UREĐEN.
         // Prije je uvijek ostajao lokalni, pa je uređaj sa starijom kopijom vraćao
@@ -2227,6 +2274,7 @@ function getRowVal(k, i) { return (P[k] && P[k][i]) ? parseFloat(P[k][i])||0 : 0
 // ═══════════════════════════════════════════
 function saveAll() {
   try {
+    try { tdNoviRetci(TD); } catch(e){}
     try { tdOzivi(TD); } catch(e){}
     try { tdOznaciPromjene(TD); } catch(e){}
     localStorage.setItem('pn_td', JSON.stringify(TD));
@@ -4446,26 +4494,66 @@ function pnPotpisIzvoda(r){
 }
 // Kad se obriše redak koji je došao s izvoda, mora nestati i njegov potpis,
 // inače bi ga pnObnovaIzIzvoda pri sljedećem pokretanju vratila natrag.
+// Ključ "obrisanog potpisa" na popisu obrisanih: dan.mjesec|iznos
+function pnPotpisKljuc(dan, mj, izn){
+  return 'p:'+parseInt(dan,10)+'.'+parseInt(mj,10)+'|'+(Math.round((parseFloat(izn)||0)*100)/100).toFixed(2);
+}
+// Kad se stavka obriše, briše se i trag da je redak izvoda proknjižen — i za samu
+// stavku i za svaku njezinu uplatu s izvoda. Uz to se bilježi da je potpis OBRISAN (v173):
+// popis potpisa putuje među uređajima kao cjelina, pa bi se potpis s drugog uređaja
+// vratio, a s njim bi "Obnova iz izvoda" pri pokretanju vratila i obrisanu stavku.
 function pnZaboraviPotpis(r){
   if (!r) return;
-  var izn=Math.abs(parseFloat(r.iznos)||0); if (!(izn>0)) return;
-  var dd=String(r.datum||'').split('.');
-  if (dd.length<2) return;
-  var dan=dd[0].replace(/^0/,''), mj=dd[1].replace(/^0/,'');
-  var promjena=false;
-  for (var i=IZVOD_POTPISI.length-1;i>=0;i--) {
-    var d=String(IZVOD_POTPISI[i]||'').split('|'); if (d.length<2) continue;
-    var pd=String(d[0]).split('.'); if (pd.length<2) continue;
-    if (pd[0].replace(/^0/,'')!==dan || pd[1].replace(/^0/,'')!==mj) continue;
-    if (Math.abs((parseFloat(d[1])||0)-izn)>0.01) continue;
-    IZVOD_POTPISI.splice(i,1); promjena=true;
-  }
+  var parovi=[], vidjeno={};
+  var dodaj=function(datum, iznos, sIzvoda){
+    var izn=Math.abs(parseFloat(iznos)||0); if (!(izn>0)) return;
+    var dd=String(datum||'').split('.'); if (dd.length<2) return;
+    var dan=dd[0].replace(/^0/,''), mj=dd[1].replace(/^0/,'');
+    if (!dan || !mj || isNaN(parseInt(dan,10)) || isNaN(parseInt(mj,10))) return;
+    var k=pnPotpisKljuc(dan, mj, izn); if (vidjeno[k]) return; vidjeno[k]=1;
+    parovi.push({dan:dan, mj:mj, izn:izn, k:k, izv:!!sIzvoda});
+  };
+  dodaj(r.datum, r.iznos, r.izvod);
+  try { (r.uplate||[]).forEach(function(u){ if (u) dodaj(u.d, u.i, u.izv); }); } catch(e){}
+  if (!parovi.length) return;
+  var promjena=false, zaPopis=[];
+  parovi.forEach(function(q){
+    var nadjen=false;
+    for (var i=IZVOD_POTPISI.length-1;i>=0;i--) {
+      var d=String(IZVOD_POTPISI[i]||'').split('|'); if (d.length<2) continue;
+      var pd=String(d[0]).split('.'); if (pd.length<2) continue;
+      if (pd[0].replace(/^0/,'')!==q.dan || pd[1].replace(/^0/,'')!==q.mj) continue;
+      if (Math.abs((parseFloat(d[1])||0)-q.izn)>0.01) continue;
+      IZVOD_POTPISI.splice(i,1); promjena=true; nadjen=true;
+    }
+    if (nadjen || q.izv) zaPopis.push(q.k);
+  });
   if (promjena) {
     try { localStorage.setItem('pn_izvod_potpisi', JSON.stringify(IZVOD_POTPISI)); } catch(e){}
     if (typeof pnSyncOznaci==='function') pnSyncOznaci('pn_izvod_potpisi');
   }
+  if (zaPopis.length) {
+    try {
+      var sad=Date.now();
+      TD_OBRISANO=TD_OBRISANO.filter(function(x){ return x && zaPopis.indexOf(x.k)<0 && (sad-(x.t||0))<7776000000; });
+      zaPopis.forEach(function(k){ TD_OBRISANO.push({k:k, t:sad}); });
+      if (TD_OBRISANO.length>500) TD_OBRISANO=TD_OBRISANO.slice(-400);
+      localStorage.setItem('pn_td_obrisano', JSON.stringify(TD_OBRISANO));
+    } catch(e){}
+  }
+}
+// Redak izvoda je (ponovno) proknjižen — više nije "obrisan potpis".
+function pnPotpisOzivi(p){
+  try {
+    var d=String(p||'').split('|'); if (d.length<2) return;
+    var pd=String(d[0]).split('.'); if (pd.length<2) return;
+    var k=pnPotpisKljuc(pd[0], pd[1], Math.abs(parseFloat(d[1])||0)), prije=TD_OBRISANO.length;
+    TD_OBRISANO=TD_OBRISANO.filter(function(x){ return x && x.k!==k; });
+    if (TD_OBRISANO.length!==prije) localStorage.setItem('pn_td_obrisano', JSON.stringify(TD_OBRISANO));
+  } catch(e){}
 }
 function pnZapamtiPotpis(p){
+  pnPotpisOzivi(p);
   if (IZVOD_POTPISI.indexOf(p)>=0) return;
   IZVOD_POTPISI.push(p);
   if (IZVOD_POTPISI.length>4000) IZVOD_POTPISI=IZVOD_POTPISI.slice(-3000);
@@ -8682,8 +8770,14 @@ function pnSyncOznaci(k){
   try {
     var orig = localStorage.setItem.bind(localStorage);
     localStorage.setItem = function(k, v){
+      // Za slanje se bilježi samo STVARNA promjena (v173). Aplikacija pri svakom
+      // pokretanju ponovno spremi isto stanje; dok se i to bilježilo, uređaj koji je
+      // samo otvoren slao je svoju staru kopiju u oblak i ulazio u spajanje umjesto
+      // da preuzme novo stanje — obrisane stavke su se tako vraćale.
+      var sinkr=false, staro=null;
+      try { sinkr=pnSyncKljuc(k); if (sinkr) staro=localStorage.getItem(k); } catch(e){}
       orig(k, v);
-      try { if (pnSyncKljuc(k)) pnSyncOznaci(k); } catch(e){}
+      try { if (sinkr && staro!==String(v)) pnSyncOznaci(k); } catch(e){}
     };
   } catch(e){}
 })();
@@ -8851,8 +8945,59 @@ function sbPonoviSlanje(){
   var cekaj=Math.min(120000, 10000*SB_POKUSAJ);
   SB_PONOVO=setTimeout(function(){ SB_PONOVO=null; sbPosalji(true); }, cekaj);
 }
+// Zadnje stanje oblaka koje je ovaj uređaj vidio ili sam poslao (po ključu). Ne sinkronizira se.
+var SB_BAZA = (function(){ try { return JSON.parse(localStorage.getItem('pn_sync_baza')||'{}'); } catch(e){ return {}; } })();
+function sbSpremiBazu(){ try { localStorage.setItem('pn_sync_baza', JSON.stringify(SB_BAZA)); } catch(e){} }
+function sbIstoVrijeme(a, b){
+  if (!a || !b) return false;
+  var x=new Date(a).getTime(), y=new Date(b).getTime();
+  return !isNaN(x) && x===y;
+}
+// Transakcije se u oblak upisuju UVJETNO: samo ako je tamo još ono stanje koje je ovaj
+// uređaj zadnje vidio. Ako je drugi uređaj u međuvremenu upisao svoje, baza ne promijeni
+// ništa i vrati prazan odgovor — tada se prvo povuče i spoji, pa pošalje ponovno.
+// Tako dva uređaja ni u istoj sekundi ne mogu pregaziti jedan drugome unos.
+// Ishod: 'ok' poslano · 'sukob' netko je bio brži · 'obicno' poslati na stari način.
+var SB_SUKOB = 0;
+function sbPosaljiTransakcije(){
+  var baza=SB_BAZA['pn_td'];
+  if (!SB_CEKA['pn_td'] || !baza || SB_SUKOB>=3) return Promise.resolve('obicno');
+  var v=null; try { v=localStorage.getItem('pn_td'); } catch(e){}
+  if (v===null) return Promise.resolve('obicno');
+  var vrijeme=SB_LOK['pn_td']||new Date().toISOString();
+  var h=sbZaglavlja(true); h['Prefer']='return=representation';
+  return fetch(SB.url+'/rest/v1/rdg_stanje?kljuc=eq.pn_td&azurirano=eq.'+encodeURIComponent(baza)+'&select=kljuc',
+               {method:'PATCH', headers:h, body:JSON.stringify({vrijednost:v, azurirano:vrijeme})})
+    .then(function(r){
+      if (!r.ok) return 'obicno';
+      return r.json().then(function(j){
+        if (!j || !j.length) return 'sukob';
+        SB_BAZA['pn_td']=vrijeme; SB_SUKOB=0;
+        // ako je korisnik u međuvremenu opet nešto promijenio, to i dalje čeka slanje
+        if ((SB_LOK['pn_td']||vrijeme)===vrijeme) delete SB_CEKA['pn_td'];
+        sbSpremiCeka(); sbSpremiBazu();
+        return 'ok';
+      }, function(){ return 'obicno'; });
+    });
+}
 function sbPosalji(tiho){
   return sbSpreman().then(function(){
+    // "Prvo povuci, pa pošalji" (v173). Transakcije se šalju kao jedna cjelina; ako ih je
+    // u međuvremenu promijenio drugi uređaj, slanje bez spajanja pregazilo bi njegov unos.
+    if (!SB_CEKA['pn_td']) return;
+    return fetch(SB.url+'/rest/v1/rdg_stanje?select=kljuc,azurirano&kljuc=eq.pn_td', {headers:sbZaglavlja()})
+      .then(function(r){ return r.ok ? r.json() : null; })
+      .then(function(g){
+        var a=(g && g[0] && g[0].azurirano) || '';
+        if (a && !sbIstoVrijeme(a, SB_BAZA['pn_td'])) return sbPovuci(true);
+      }).catch(function(){});
+  }).then(function(){
+    return sbPosaljiTransakcije();
+  }).then(function(ishod){
+    if (ishod==='sukob') {
+      SB_SUKOB++;
+      return sbPovuci(true).then(function(){ return sbPosalji(tiho); });
+    }
     var redovi=[], poslani=[];
     for (var k in SB_CEKA) {
       if (!pnSyncKljuc(k)) continue;
@@ -8860,7 +9005,11 @@ function sbPosalji(tiho){
       redovi.push({kljuc:k, vrijednost:(v===null?'':v), azurirano:SB_LOK[k]||new Date().toISOString()});
       poslani.push(k);
     }
-    if (!redovi.length) { if(!tiho) sbStatus('Sve je već poslano u oblak.','ok'); return; }
+    if (!redovi.length) {
+      if (ishod==='ok') sbStatus('Spremljeno u oblak · '+new Date().toLocaleTimeString('hr-HR'),'ok');
+      else if (!tiho) sbStatus('Sve je već poslano u oblak.','ok');
+      return;
+    }
     if (!tiho) sbStatus('Šaljem '+redovi.length+' zapisa…');
     return fetch(SB.url+'/rest/v1/rdg_stanje?on_conflict=korisnik,kljuc', {
       method:'POST',
@@ -8868,8 +9017,13 @@ function sbPosalji(tiho){
       body:JSON.stringify(redovi)
     }).then(function(r){
       if (!r.ok) return r.text().then(function(t){ throw new Error(t.slice(0,180)); });
-      for (var i=0;i<poslani.length;i++) delete SB_CEKA[poslani[i]];
-      sbSpremiCeka(); SB_POKUSAJ=0;
+      for (var i=0;i<poslani.length;i++) {
+        // promjena nastala dok je slanje trajalo ostaje na čekanju
+        if (!SB_LOK[poslani[i]] || SB_LOK[poslani[i]]===redovi[i].azurirano) delete SB_CEKA[poslani[i]];
+        SB_BAZA[redovi[i].kljuc]=redovi[i].azurirano;
+      }
+      SB_SUKOB=0;
+      sbSpremiCeka(); sbSpremiBazu(); SB_POKUSAJ=0;
       sbStatus('Spremljeno u oblak · '+new Date().toLocaleTimeString('hr-HR'),'ok');
     });
   }).catch(function(e){
@@ -8904,7 +9058,7 @@ function sbPovuci(tiho){
     if (!pnSyncKljuc(kljuc)) return false;
     // Transakcije: i kad ovaj uređaj ima nespremljenu promjenu, tuđu kopiju
     // treba dovući — ne da je prepiše, nego da se spoji redak po redak.
-    if (kljuc==='pn_td' && SB_CEKA[kljuc]) return SB_LOK[kljuc]!==azurirano;
+    if ((kljuc==='pn_td' || kljuc==='pn_td_obrisano' || kljuc==='pn_izvod_potpisi') && SB_CEKA[kljuc]) return SB_LOK[kljuc]!==azurirano;
     var lok=SB_LOK[kljuc]||'';
     if (SB_PRAZNO || !PN_KLJ_POC[kljuc]) lok='';
     if (!SB_CEKA[kljuc]) lok='';
@@ -8923,7 +9077,10 @@ function sbPovuci(tiho){
   }).then(function(glave){
     if (!glave) return [];
     var treba=[];
-    glave.forEach(function(x){ if (trebaMi(x.kljuc, x.azurirano)) treba.push(x.kljuc); });
+    glave.forEach(function(x){
+      if (trebaMi(x.kljuc, x.azurirano)) treba.push(x.kljuc);
+      else if (pnSyncKljuc(x.kljuc) && !SB_CEKA[x.kljuc] && SB_LOK[x.kljuc]===x.azurirano) SB_BAZA[x.kljuc]=x.azurirano;
+    });
     if (!treba.length) return [];
     // KORAK 2: pune vrijednosti samo za ono sto se promijenilo
     var popis=treba.map(function(k){ return '"'+k+'"'; }).join(',');
@@ -8935,8 +9092,12 @@ function sbPovuci(tiho){
   }).then(function(redovi){
     if (!redovi) return;
     var promjena=0;
+    // popis obrisanih s drugog uređaja, ako je stigao u istoj pošiljci
+    var _oblObr=null;
+    redovi.forEach(function(x){ if (x.kljuc==='pn_td_obrisano') { try { _oblObr=JSON.parse(x.vrijednost||'[]'); } catch(e0){} } });
     redovi.forEach(function(x){
       if (!pnSyncKljuc(x.kljuc)) return;
+      SB_BAZA[x.kljuc]=x.azurirano;        // ovo stanje oblaka je ovaj uređaj vidio
       var lok=SB_LOK[x.kljuc]||'';
       // Uredaj bez sadrzaja, ili kljuc koji je aplikacija sama stvorila pri
       // pokretanju — to nije korisnikov rad, pa oblak pobjeduje.
@@ -8951,7 +9112,7 @@ function sbPovuci(tiho){
       if (x.kljuc==='pn_td' && SB_CEKA[x.kljuc]) {
         try {
           var _ob=JSON.parse(x.vrijednost||'{}');
-          var _spoj=tdSpoji(TD, _ob);
+          var _spoj=tdSpoji(TD, _ob, _oblObr || (SB_CEKA['pn_td_obrisano'] ? null : TD_OBRISANO));
           var _novi=JSON.stringify(_spoj);
           if (JSON.stringify(TD)!==_novi) {
             for (var _dk in TD) { if (Object.prototype.hasOwnProperty.call(TD,_dk)) delete TD[_dk]; }
@@ -8967,6 +9128,37 @@ function sbPovuci(tiho){
         } catch(e3){}
         return;
       }
+      // Popis obrisanih: ako su oba uređaja nešto brisala, popisi se ZBRAJAJU (v173).
+      // Ranije je jedan popis pregazio drugi, pa se dio obrisanih stavki mogao vratiti.
+      if (x.kljuc==='pn_td_obrisano' && SB_CEKA[x.kljuc]) {
+        try {
+          var _po=JSON.parse(x.vrijednost||'[]'), _gdje={}, _zbroj=[];
+          TD_OBRISANO.concat(_po||[]).forEach(function(z){
+            if (!z || !z.k) return;
+            if (_gdje[z.k]==null) { _gdje[z.k]=_zbroj.length; _zbroj.push({k:z.k, t:z.t||0}); }
+            else if ((z.t||0)>_zbroj[_gdje[z.k]].t) _zbroj[_gdje[z.k]].t=z.t||0;
+          });
+          TD_OBRISANO=_zbroj;
+          localStorage.setItem('pn_td_obrisano', JSON.stringify(_zbroj));
+          SB_CEKA[x.kljuc]=1; SB_LOK[x.kljuc]=new Date().toISOString();
+        } catch(e4){}
+        return;
+      }
+      if (x.kljuc==='pn_izvod_potpisi' && SB_CEKA[x.kljuc]) {
+        try {
+          var _pp=JSON.parse(x.vrijednost||'[]')||[], _ima={}, _svi=[];
+          IZVOD_POTPISI.concat(_pp).forEach(function(z){ if (typeof z==='string' && !_ima[z]) { _ima[z]=1; _svi.push(z); } });
+          // potpis obrisan na ovom ili na drugom uređaju ne vraća se zbrajanjem
+          var _obrP=function(z){ var d=z.split('|'), pd=String(d[0]).split('.'); if (d.length<2 || pd.length<2) return false;
+            var kk=pnPotpisKljuc(pd[0], pd[1], Math.abs(parseFloat(d[1])||0));
+            return tdJeObrisan(kk) || tdVrijemeBrisanja(_oblObr, kk)>0; };
+          _svi=_svi.filter(function(z){ return !_obrP(z); });
+          IZVOD_POTPISI=_svi;
+          localStorage.setItem('pn_izvod_potpisi', JSON.stringify(_svi));
+          SB_CEKA[x.kljuc]=1; SB_LOK[x.kljuc]=new Date().toISOString();
+        } catch(e6){}
+        return;
+      }
       // Inace: noviji zapis pobjeđuje; kod jednakog vremena ostaje lokalni
       if (lok && new Date(lok)>=new Date(x.azurirano)) return;
       try {
@@ -8979,12 +9171,19 @@ function sbPovuci(tiho){
       } catch(e){}
     });
     try { localStorage.setItem('pn_sync_lok', JSON.stringify(SB_LOK)); } catch(e){}
-    sbSpremiCeka();
+    sbSpremiCeka(); sbSpremiBazu();
     if (promjena) {
       sbStatus(promjena+' zapisa povučeno — osvježavam prikaz…','ok');
       sbOsvjeziPrikaz();
     } else if (!tiho) {
       sbStatus('Sve je već usklađeno · '+new Date().toLocaleTimeString('hr-HR'),'ok');
+    } else {
+      // Tiha provjera bez novosti također je uspješno usklađivanje — pokazatelj u zaglavlju
+      // mora to pokazati i kad se ništa ne šalje (v173).
+      SB_ZADNJA_OK=Date.now();
+      var _cekaNesto=false; for (var _ck2 in SB_CEKA) { _cekaNesto=true; break; }
+      if (SB_VRSTA==='err' && !_cekaNesto) { SB_VRSTA='ok'; SB_ZADNJI=''; }
+      sbChipOsvjezi();
     }
   }).catch(function(e){
     if (e && e.prijavaIstekla) return sbPrijavaIstekla();
@@ -9416,10 +9615,15 @@ function pnObnovaIzIzvoda(){
     var kad=new Date(god, mj, dan);
     if ((sad-kad)/86400000 > 45 || kad>sad) continue;   // samo zadnjih 45 dana
     if (pnVecEvidentirano(datum, iznos)) continue;      // već postoji (stavka ili rata)
+    // stavku je korisnik OBRISAO (na ovom ili drugom uređaju) — ne vraća se (v173)
+    if (tdJeObrisan(pnPotpisKljuc(dan, mj+1, iznos))) continue;
     var kat=pravioZaPartnera(opis) || 'razno';
     if (!TD[kat]) kat='razno';
+    // plaća pripada mjesecu obračuna, ne mjesecu isplate (pravilo od v171)
+    try { var _mp=pnMjesecPlace(kat, datum, opis); if (_mp!=null) mj=_mp; } catch(e5){}
     if (!TD[kat][mj]) TD[kat][mj]=[];
-    var dm=String(dan<10?'0'+dan:dan)+'.'+String((mj+1)<10?'0'+(mj+1):(mj+1))+'.';
+    var _mjIzv=parseInt(dd[1],10);
+    var dm=String(dan<10?'0'+dan:dan)+'.'+String(_mjIzv<10?'0'+_mjIzv:_mjIzv)+'.';
     // uplate[] mora postojati — po njemu pnVecEvidentirano prepoznaje da je stavka već tu,
     // pa se pri sljedećoj provjeri ne stvori dvostruki redak
     TD[kat][mj].push({datum:dm, iznos:iznos, tvrtka:(opis?opis.toUpperCase():'(iz izvoda)'), vpl:'', placeno:dm, izvod:1,
