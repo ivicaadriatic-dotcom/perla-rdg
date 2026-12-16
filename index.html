@@ -1380,7 +1380,7 @@ body.mob #tab-transakcije .chip::after{display:none}
     </div>
   </div>
   <div id="nav"></div>
-  <div class="side-f">&#169; Perla Note 2026 &middot; <span id="verOznaka">v173</span></div>
+  <div class="side-f">&#169; Perla Note 2026 &middot; <span id="verOznaka">v175</span></div>
 </div>
 <div id="main">
 <div id="sideOverlay" onclick="toggleSidebar()"></div>
@@ -1823,7 +1823,7 @@ if (typeof Chart !== 'undefined') {
 // ═══════════════════════════════════════════
 // GLOBALS
 // ═══════════════════════════════════════════
-var PN_VERZIJA = 'v173';   // \u2190 podi\u0107i uz svaku novu inacicu (mora se slagati s VERZIJA u sw.js)
+var PN_VERZIJA = 'v175';   // \u2190 podi\u0107i uz svaku novu inacicu (mora se slagati s VERZIJA u sw.js)
 try { document.getElementById('verOznaka').textContent = PN_VERZIJA; } catch(e) {}   // oznaka u kutu uvijek prati PN_VERZIJA
 var MONTHS = ['I','II','III','IV','V','VI','VII','VIII','IX','X','XI','XII'];
 var MNAMES = ['Sije\u010danj','Velja\u010da','O\u017eujak','Travanj','Svibanj','Lipanj','Srpanj','Kolovoz','Rujan','Listopad','Studeni','Prosinac'];
@@ -2138,7 +2138,7 @@ function tdOtisak(r){
   var u=''; try { u=JSON.stringify(r.uplate||[]); } catch(e){ u=''; }
   return tdHash([r.datum, r.iznos, r.tvrtka, r.vpl, r.placeno,
                  (r.izvod?1:0), (r.bezRata?1:0), (r.pdvt||''),
-                 (r.pdvm==null?'':r.pdvm), u].join('\u0001'));
+                 (r.pdvm==null?'':r.pdvm), u].join('\u0001')+(r.vrsta?('\u0001v:'+r.vrsta):''));
 }
 // Pri svakom spremanju: redak kojem se sadržaj promijenio dobiva vrijeme izmjene.
 // Redak viđen prvi put dobiva vrijeme 0 — "ne zna se kad je nastao". Tako uređaj
@@ -2253,9 +2253,24 @@ function sumA(a) {
   if (!a) return 0;
   var s=0; for (var i=0; i<a.length; i++) s+=parseFloat(a[i])||0; return s;
 }
+// ── Povrat pozajmice (v174) ──
+// Stavka u Pozajmicama ima vrstu: bez polja = primljena pozajmica, vrsta:'povrat' = vraćena.
+// Iznos se uvijek upisuje kao pozitivan broj; predznak određuje vrsta.
+function pnJePovrat(r){ return !!(r && r.vrsta==='povrat'); }
+function pnPredznak(r){ return pnJePovrat(r) ? -1 : 1; }
+function fmt2z(n){ n=parseFloat(n)||0; return (n<0?'-':'')+fmt2(n); }
+function pnPozajmiceStanje(){
+  var prim=0, vrac=0, td=(typeof TD!=='undefined' && TD.pozajmice) ? TD.pozajmice : [];
+  for (var m=0;m<12;m++) (td[m]||[]).forEach(function(r){
+    var a=parseFloat(r&&r.iznos)||0; if (!a) return;
+    if (pnJePovrat(r)) vrac+=a; else prim+=a;
+  });
+  prim=Math.round(prim*100)/100; vrac=Math.round(vrac*100)/100;
+  return {primljeno:prim, vraceno:vrac, otvoreno:Math.round((prim-vrac)*100)/100};
+}
 function sumR(rows) {
   if (!rows) return 0;
-  var s=0; for (var i=0; i<rows.length; i++) s+=parseFloat(rows[i].iznos)||0; return s;
+  var s=0; for (var i=0; i<rows.length; i++) s+=(parseFloat(rows[i].iznos)||0)*(rows[i].vrsta==='povrat'?-1:1); return s;
 }
 function S(v) { return v ? fmt2(v)+' <span style="font-size:9px;color:#aaa;font-weight:400">EUR</span>' : '<span style="color:#ccc">&#8212;</span>'; }
 function SC(v) {
@@ -2695,7 +2710,7 @@ function buildCumulativeChart() {
 function buildTopTroskovi() {
   var el=document.getElementById('topTroskoviList'); if(!el) return;
   var items=[];
-  ROWS.forEach(function(r){ var t=sumA(P[r.key]); if(t>0) items.push({lbl:r.lbl.toUpperCase(), val:t}); });
+  ROWS.forEach(function(r){ if (r.sec==='financ') return; var t=sumA(P[r.key]); if(t>0) items.push({lbl:r.lbl.toUpperCase(), val:t}); });
   items.sort(function(a,b){return b.val-a.val;});
   items=items.slice(0,10);
   var max=items.length?items[0].val:1;
@@ -2738,7 +2753,7 @@ function renderRDG() {
   function numPlain(val, color, catId) {
     if (!val) return '<td class="num" style="color:var(--label4);font-weight:400">\u2014</td>';
     var tBadge = catId ? '<sup style="font-size:8px;color:var(--nav-500);cursor:pointer;font-weight:700;margin-left:2px" onclick="event.stopPropagation();switchTab(\''+catId+'\')" title="Otvori transakcije">T</sup>' : '';
-    return '<td class="num" style="color:'+color+';font-weight:500;cursor:'+(catId?'pointer':'default')+'"'+(catId?' onclick="switchTab(\''+catId+'\')"':'')+'>'+fmt2(val)+tBadge+'</td>';
+    return '<td class="num" style="color:'+(val<0?'var(--red)':color)+';font-weight:500;cursor:'+(catId?'pointer':'default')+'"'+(catId?' onclick="switchTab(\''+catId+'\')"':'')+'>'+(val<0?'-':'')+fmt2(val)+tBadge+'</td>';
   }
   function rowBar(color) { return '<span style="display:inline-block;width:3px;height:13px;border-radius:2px;background:'+color+';margin-right:7px;vertical-align:middle"></span>'; }
 
@@ -2830,8 +2845,9 @@ function renderRDG() {
   var finK=getKeys('financ');
   if (finK.length) {
     var tFin=mk12(), totFin=0;
-    for (i=0;i<12;i++) { for (j=0;j<finK.length;j++) tFin[i]+=getRowVal(finK[j],i); totFin+=tFin[i]; }
-    if (totFin) {
+    var imaFin=false;   // povrat može poništiti godišnji zbroj, a mjeseci i dalje imaju iznose
+    for (i=0;i<12;i++) { for (j=0;j<finK.length;j++) { var _fv=getRowVal(finK[j],i); tFin[i]+=_fv; if (_fv) imaFin=true; } totFin+=tFin[i]; }
+    if (imaFin) {
       h+='<tr class="sec-row"><td colspan="14" style="color:#c8a951">FINANCIRANJE \u2014 NE ULAZI U REZULTAT</td></tr>';
       for (var fi=0; fi<finK.length; fi++) {
         var fKey=finK[fi];
@@ -2839,7 +2855,7 @@ function renderRDG() {
         var fArr=P[fKey]||mk12(), fTot=sumA(fArr);
         h+='<tr><td class="lbl">'+rowBar('#c8a951')+String(fRow.lbl||fKey).toUpperCase()+'</td>';
         for (i=0;i<12;i++) h+=numPlain(fArr[i], '#c8a951', ROWKEY_TO_CAT[fKey]);
-        h+='<td class="num" style="font-weight:600">'+(fTot?fmt2(fTot):'\u2014')+'</td></tr>';
+        h+='<td class="num" style="font-weight:600'+(fTot<0?';color:var(--red)':'')+'">'+(Math.abs(fTot)>0.004?fmt2z(fTot):fmt2(0))+'</td></tr>';
       }
     }
   }
@@ -2867,9 +2883,18 @@ function renderTrans(id) {
   var yearTotal=0;
   for (var m=0; m<12; m++) yearTotal+=sumR(TD[id][m]);
 
+  var jePoz=(id==='pozajmice');
   var h='<div class="summary-row">';
+  if (jePoz) {
+    // Pozajmice: tri broja za cijelu godinu — primljeno, vraćeno, otvoreno stanje
+    var _ps=pnPozajmiceStanje();
+    h+='<div class="card">'+pnIko('down','#34c759')+'<div class="card-label">Ukupno primljeno</div><div class="card-value" style="color:var(--green)">'+fmt2(_ps.primljeno)+' <span style="font-size:11px;color:#aaa">EUR</span></div></div>';
+    h+='<div class="card">'+pnIko('up','#ff3b30')+'<div class="card-label">Ukupno vra\u0107eno</div><div class="card-value" style="color:var(--red)">'+(_ps.vraceno?'-':'')+fmt2(_ps.vraceno)+' <span style="font-size:11px;color:#aaa">EUR</span></div></div>';
+    h+='<div class="card">'+pnIko('wallet', TC[id]||'#f59e0b')+'<div class="card-label">Otvoreno stanje</div><div class="card-value" style="color:'+(TC[id]||'var(--label)')+'">'+fmt2z(_ps.otvoreno)+' <span style="font-size:11px;color:#aaa">EUR</span></div></div>';
+  } else {
   h+='<div class="card">'+pnIko('calendar', TC[id]||'#8e8e93')+'<div class="card-label">Ukupno '+MNAMES[mi]+'</div><div class="card-value" style="color:'+(TC[id]||'var(--label)')+'">'+fmt2(total)+' <span style="font-size:11px;color:#aaa">EUR</span></div></div>';
   h+='<div class="card">'+pnIko('chart', TC[id]||'#8e8e93')+'<div class="card-label">Ukupno godi\u0161nje</div><div class="card-value" style="color:'+(TC[id]||'var(--label)')+'">'+fmt2(yearTotal)+' <span style="font-size:11px;color:#aaa">EUR</span></div></div>';
+  }
   h+='</div>';
   h+='<div class="search-bar"><input class="search-inp" type="text" placeholder="Pretra\u017ei stavke..." id="srch_'+id+'" oninput="handleSearch(this,\''+id+'\')"></div>';
   h+='<div class="month-picker" id="mp_'+id+'">';
@@ -2881,8 +2906,8 @@ function renderTrans(id) {
   h+='</div>';
   h+='<div class="trans-hdr"><div style="font-size:11px;font-weight:600;color:#555">'+MNAMES[mi]+'</div><button class="add-btn" onclick="addRowTD(\''+id+'\')">+ Dodaj redak</button></div>';
   h+='<div class="tbl-wrap"><table>';
-  h+='<colgroup><col style="width:72px"><col><col style="width:120px"><col style="width:72px"><col style="width:118px"><col style="width:28px"></colgroup>';
-  h+='<thead><tr><th class="left">Datum</th><th class="left">Tvrtka/Opis</th><th class="right">Iznos (EUR)</th><th class="left">Val.pla\u0107anja</th><th class="left">Pla&#263;eno</th><th></th></tr></thead>';
+  h+='<colgroup><col style="width:72px"><col>'+(jePoz?'<col style="width:112px">':'')+'<col style="width:'+(jePoz?132:120)+'px"><col style="width:72px"><col style="width:118px"><col style="width:28px"></colgroup>';
+  h+='<thead><tr><th class="left">Datum</th><th class="left">Tvrtka/Opis</th>'+(jePoz?'<th class="left">Vrsta</th>':'')+'<th class="right">Iznos (EUR)</th><th class="left">Val.pla\u0107anja</th><th class="left">Pla&#263;eno</th><th></th></tr></thead>';
   h+='<tbody id="tbody_'+id+'">';
   for (var ri2=0; ri2<rows.length; ri2++) {
     var r=rows[ri2];
@@ -2890,7 +2915,12 @@ function renderTrans(id) {
     h+='<td style="padding:2px 3px"><input class="txt-input" type="text" data-f="datum" data-id="'+id+'" data-r="'+ri2+'" value="'+(r.datum||'')+'" placeholder="dd.mm." style="width:62px" /></td>';
     h+='<td style="padding:2px 3px"><input class="txt-input" type="text" data-f="tvrtka" data-id="'+id+'" data-r="'+ri2+'" value="'+(r.tvrtka||'')+'" placeholder="Opis..." />'+
       (pnViseRata(r)?'<div class="rate-info">'+pnUplate(r).length+' '+pnRateRijec(pnUplate(r).length)+' &middot; '+pnOpisRata(r)+'</div>':'')+'</td>';
-    h+='<td style="padding:2px 3px"><div class="ieur"><input class="num-input" type="text" data-f="iznos" data-id="'+id+'" data-r="'+ri2+'" value="'+fmtInp(r.iznos)+'" placeholder="0,00" /><span class="eu">EUR</span></div></td>';
+    var _pov=jePoz && pnJePovrat(r);
+    if (jePoz) {
+      h+='<td style="padding:2px 3px"><select class="poz-vrsta" data-r="'+ri2+'" title="Primljena pozajmica ili povrat pozajmice" style="width:104px;font-size:11.5px;padding:4px 5px;border-radius:8px;border:1px solid var(--sep);background:var(--surface);font-weight:600;color:'+(_pov?'var(--red)':'var(--green)')+'">'+
+         '<option value=""'+(_pov?'':' selected')+'>Primljeno</option><option value="povrat"'+(_pov?' selected':'')+'>Povrat</option></select></td>';
+    }
+    h+='<td style="padding:2px 3px"><div class="ieur">'+(_pov?'<span class="poz-minus" style="color:var(--red);font-weight:700;font-size:13px" title="Povrat pozajmice — umanjuje otvoreno stanje">\u2212</span>':'')+'<input class="num-input" type="text" data-f="iznos" data-id="'+id+'" data-r="'+ri2+'" value="'+fmtInp(r.iznos)+'" placeholder="0,00"'+(_pov?' style="color:var(--red);font-weight:600"':'')+' /><span class="eu">EUR</span></div></td>';
     h+='<td style="padding:2px 3px"><input class="txt-input" type="text" data-f="vpl" data-id="'+id+'" data-r="'+ri2+'" value="'+(r.vpl||'')+'" placeholder="dd.mm." style="width:62px" /></td>';
     if (pnViseRata(r)) {
       var _ost=pnOstatak(r), _zatv=_ost<=0.01;
@@ -2904,12 +2934,21 @@ function renderTrans(id) {
     h+='</tr>';
   }
   h+='<tr class="total-row">';
-  h+='<td colspan="2" style="padding:5px 11px;font-size:10px;font-weight:600;text-transform:uppercase;color:#777">Ukupno '+MNAMES[mi]+'</td>';
-  h+='<td class="num" style="color:'+(TC[id]||'var(--label)')+';font-weight:600;font-size:12px;padding-right:9px">'+fmt2(total)+' EUR</td>';
+  h+='<td colspan="'+(jePoz?3:2)+'" style="padding:5px 11px;font-size:10px;font-weight:600;text-transform:uppercase;color:#777">'+(jePoz?'Primljeno \u2212 vra\u0107eno, ':'Ukupno ')+MNAMES[mi]+'</td>';
+  h+='<td class="num" style="color:'+((jePoz && total<0)?'var(--red)':(TC[id]||'var(--label)'))+';font-weight:600;font-size:12px;padding-right:9px">'+(jePoz?fmt2z(total):fmt2(total))+' EUR</td>';
   h+='<td colspan="3"></td></tr>';
   h+='</tbody></table></div>';
   el.innerHTML=h;
 
+  var vrste=el.querySelectorAll('select.poz-vrsta');
+  for (var vi2=0; vi2<vrste.length; vi2++) {
+    vrste[vi2].addEventListener('change', function(){
+      var ri=parseInt(this.dataset.r,10), red=TD[id][TS[id]][ri]; if (!red) return;
+      if (this.value==='povrat') red.vrsta='povrat'; else delete red.vrsta;
+      syncTDtoP(id); saveAll(); rerenderTransTab(id);
+      if (typeof renderCashflow==='function' && document.getElementById('tab-cashflow')) renderCashflow();
+    });
+  }
   var iznosi=el.querySelectorAll('input[data-f="iznos"]');
   for (var ii=0; ii<iznosi.length; ii++) {
     (function(inp) {
@@ -2936,7 +2975,7 @@ function renderTrans(id) {
           // Osvjezi total odmah bez cekanja na blur
           var _tsum=0;
           var _trows=TD[id2][mo];
-          for(var _ti=0;_ti<_trows.length;_ti++) _tsum+=parseFloat(_trows[_ti].iznos)||0;
+          _tsum=sumR(_trows);
           var _totEl=el.querySelector('.trans-total-val');
           if(_totEl) _totEl.textContent=fmt2(_tsum)+' EUR';
           this._skipBlur=true;
@@ -3045,7 +3084,7 @@ function handleSearch(inp, id) {
     var tr=document.createElement('tr');
     tr.innerHTML='<td style="padding:2px 4px;font-size:10px;color:#888">'+MONTHS[res.mi]+'</td>'+
       '<td style="padding:2px 4px;font-size:11px">'+(res.r.tvrtka||'-')+'</td>'+
-      '<td class="num" style="color:'+(TC[id]||'var(--label)')+'">'+fmt2(res.r.iznos)+' EUR</td>'+
+      '<td class="num" style="color:'+(pnJePovrat(res.r)?'var(--red)':(TC[id]||'var(--label)'))+'">'+(pnJePovrat(res.r)?'-':'')+fmt2(res.r.iznos)+' EUR'+(pnJePovrat(res.r)?' <span style="font-size:10px;font-weight:600">\u00b7 povrat</span>':'')+'</td>'+
       '<td style="font-size:11px;color:#888;padding:2px 4px">'+(res.r.vpl||'-')+'</td>'+
       '<td style="font-size:11px;color:'+(res.r.placeno?'#16a34a':'#aaa')+';padding:2px 4px">'+(res.r.placeno||'-')+'</td>'+
       '<td></td>';
@@ -3248,8 +3287,8 @@ function exportPDF() {
   for (var ri=0; ri<ROWS.length; ri++) {
     var r=ROWS[ri]; var arr=P[r.key]||mk12();
     troskRows+='<tr><td>'+r.lbl+'</td>';
-    for (var i=0; i<12; i++) troskRows+='<td>'+fmt2(arr[i])+'</td>';
-    troskRows+='<td><strong>'+fmt2(sumA(arr))+'</strong></td></tr>';
+    for (var i=0; i<12; i++) troskRows+='<td>'+fmt2z(arr[i])+'</td>';
+    troskRows+='<td><strong>'+fmt2z(sumA(arr))+'</strong></td></tr>';
   }
 
   var html='<!DOCTYPE html><html><head><meta charset="UTF-8">';
@@ -4334,7 +4373,7 @@ var CFL = [
   {id:'cogs_fiksni', l:'Fiksni tro\u0161kovi', g:'out', src:['knjigovodstvo','nabava_proteina','nabava_casa','banka','javni_bilj','pdv','odvjetnik','clanarina_hgk','telefon','internet']},
   {id:'cogs_ostali', l:'Ostali tro\u0161kovi', g:'out', src:['razno']},
   {id:'h_loan', l:'POZAJMICE', g:'h'},
-  {id:'loan', l:'Pozajmice (primljeno/vra\u0107eno)', g:'out', src:['pozajmice']},
+  {id:'loan', l:'Pozajmice (+ primljeno / \u2212 vra\u0107eno)', g:'out', src:['pozajmice']},
   {id:'net', l:'NETO NOV\u010cANI TIJEK', g:'n'},
   {id:'bgn', l:'Stanje na po\u010detku dana', g:'b'},
   {id:'end', l:'Stanje na kraju dana', g:'b'}
@@ -4833,6 +4872,20 @@ function cfCalcWeek() {
   var days=cfDays(), keys=days.map(cfKey);
   var vals={}; var tx={};
   CFL.forEach(function(l){ if(l.g==='h') return; vals[l.id]=[0,0,0,0,0,0,0]; tx[l.id]=[[],[],[],[],[],[],[]]; });
+  // Pozajmice (v174): primljena pozajmica je PRILJEV (+), povrat pozajmice ODLJEV (−).
+  // Redak "loan" zato nosi predznak; posebno se zbraja što je ušlo, a što izašlo.
+  var loanIn=[0,0,0,0,0,0,0], loanOut=[0,0,0,0,0,0,0];
+  var cfUpis=function(l, di, iznos, opis, r){
+    if (l.id==='loan') {
+      var zn=pnJePovrat(r) ? -1 : 1;
+      if (zn<0) loanOut[di]+=iznos; else loanIn[di]+=iznos;
+      vals.loan[di]+=zn*iznos;
+      tx.loan[di].push({o:(zn<0?'Povrat: ':'Primljeno: ')+opis, a:zn*iznos});
+      return;
+    }
+    vals[l.id][di]+=iznos;
+    tx[l.id][di].push({o:opis, a:iznos});
+  };
 
   CFL.forEach(function(l){
     if (l.g!=='in' && l.g!=='out') return;
@@ -4861,8 +4914,7 @@ function cfCalcWeek() {
               var au=parseFloat(u.i)||0; if(!au) continue;
               var dtu=parseDMY(u.d); if(!dtu) continue;
               var diu=keys.indexOf(cfKey(dtu)); if(diu<0) continue;
-              vals[l.id][diu]+=au;
-              tx[l.id][diu].push({o:(r.tvrtka||'')+(upl.length>1?(' \u2014 '+(ui+1)+'. rata od '+upl.length):''), a:au});
+              cfUpis(l, diu, au, (r.tvrtka||'')+(upl.length>1?(' \u2014 '+(ui+1)+'. rata od '+upl.length):''), r);
             }
             continue;
           }
@@ -4870,8 +4922,7 @@ function cfCalcWeek() {
           var dstr = r.placeno; if(!dstr) continue;
           var dt=parseDMY(dstr); if(!dt) continue;
           var k=cfKey(dt); var di=keys.indexOf(k); if(di<0) continue;
-          vals[l.id][di]+=a;
-          tx[l.id][di].push({o:r.tvrtka||'', a:a});
+          cfUpis(l, di, a, r.tvrtka||'', r);
         }
       }
     });
@@ -4883,6 +4934,11 @@ function cfCalcWeek() {
       var lid=x.r.linija||'cogs_ostali';
       if (!vals[lid]) return;
       var iz=Math.abs(parseFloat(x.r.iznos)||0); if(!iz) return;
+      if (lid==='loan') {              // ručna korekcija na retku pozajmica i dalje je odljev, kao i dosad
+        loanOut[x.di]+=iz; vals.loan[x.di]-=iz;
+        tx.loan[x.di].push({o:(x.r.opis||'Ručna korekcija')+' · ručno', a:-iz});
+        return;
+      }
       vals[lid][x.di]+=iz;
       tx[lid][x.di].push({o:(x.r.opis||'Ručna korekcija')+' · ručno', a:iz});
     });
@@ -4893,8 +4949,9 @@ function cfCalcWeek() {
     if (l.g==='in') for(var i=0;i<7;i++) totIn[i]+=vals[l.id][i];
     if (l.g==='out' && l.id!=='loan') for(var i2=0;i2<7;i2++) totOut[i2]+=vals[l.id][i2];
   });
+  for (var iL=0;iL<7;iL++) { totIn[iL]+=loanIn[iL]; totOut[iL]+=loanOut[iL]; }
   var net=[0,0,0,0,0,0,0];
-  for (var i3=0;i3<7;i3++) net[i3]=totIn[i3]-totOut[i3]-vals.loan[i3];
+  for (var i3=0;i3<7;i3++) net[i3]=totIn[i3]-totOut[i3];
   vals.net=net;
 
   var balKey='pn_cf_bal_'+keys[0];
@@ -4924,7 +4981,8 @@ function cfGradiRedove() {
     if (l.g==='h') { rows.push([l.l]); return; }
     var v=V[l.id]||[0,0,0,0,0,0,0];
     var tot = l.g==='b' ? '' : v.reduce(function(a,b){return a+(b||0);},0);
-    rows.push([l.l].concat(v.map(function(x){return x==null?'':fmt2(x);})).concat([tot===''?'':fmt2(tot)]));
+    var _f=fmt2z;   // s predznakom: povrat pozajmice i negativan neto/stanje ne smiju izgubiti minus
+    rows.push([l.l].concat(v.map(function(x){return x==null?'':_f(x);})).concat([tot===''?'':_f(tot)]));
   });
   return rows;
 }
@@ -5070,7 +5128,6 @@ function renderCashflow() {
   var R=cfCalcWeek(), V=R.vals, days=R.days;
   var wIn=R.totIn.reduce(function(a,b){return a+b;},0);
   var wOut=R.totOut.reduce(function(a,b){return a+b;},0);
-  var wLoan=V.loan.reduce(function(a,b){return a+b;},0);
   var wNet=V.net.reduce(function(a,b){return a+b;},0);
   var stKraj=V.end[6];
   var isCur = cfKey(cfMonday(new Date()))===cfKey(days[0]);
@@ -5081,7 +5138,7 @@ function renderCashflow() {
   // KPI kartice
   h+='<div style="display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin-bottom:16px">';
   h+='<div class="card" style="padding:14px 16px">'+pnIko('up','#34c759')+'<div style="font-size:11px;color:var(--label3);margin-bottom:5px">Priljev u tjednu</div><div style="font-size:19px;font-weight:700;color:var(--green)">'+fmt2(wIn)+' EUR</div><div style="font-size:10px;color:var(--label3);margin-top:3px">'+cfLabel()+'</div></div>';
-  h+='<div class="card" style="padding:14px 16px">'+pnIko('down','#ff3b30')+'<div style="font-size:11px;color:var(--label3);margin-bottom:5px">Odljev u tjednu</div><div style="font-size:19px;font-weight:700;color:var(--red)">'+fmt2(wOut+wLoan)+' EUR</div><div style="font-size:10px;color:var(--label3);margin-top:3px">Tro\u0161kovi + pozajmice</div></div>';
+  h+='<div class="card" style="padding:14px 16px">'+pnIko('down','#ff3b30')+'<div style="font-size:11px;color:var(--label3);margin-bottom:5px">Odljev u tjednu</div><div style="font-size:19px;font-weight:700;color:var(--red)">'+fmt2(wOut)+' EUR</div><div style="font-size:10px;color:var(--label3);margin-top:3px">Tro\u0161kovi + pozajmice</div></div>';
   h+='<div class="card" style="padding:14px 16px">'+pnIko('wallet','#007aff')+'<div style="font-size:11px;color:var(--label3);margin-bottom:5px">Neto nov\u010dani tijek</div><div style="font-size:19px;font-weight:700;color:'+(wNet>=0?'var(--green)':'var(--red)')+'">'+(wNet<0?'\u2212':'')+fmt2(wNet)+' EUR</div><div style="font-size:10px;color:var(--label3);margin-top:3px">'+(isCur?'aktivni tjedan':'drugi tjedan')+'</div></div>';
   h+='<div class="card" style="padding:14px 16px">'+pnIko('bank','#5856d6')+'<div style="font-size:11px;color:var(--label3);margin-bottom:5px">Stanje na kraju tjedna</div><div style="font-size:19px;font-weight:700;color:'+(stKraj==null?'var(--label3)':(stKraj>=0?'var(--green)':'var(--red)'))+'">'+(stKraj==null?'\u2014':((stKraj<0?'\u2212':'')+fmt2(stKraj))+' EUR')+'</div><div style="font-size:10px;color:var(--label3);margin-top:3px">'+(stKraj==null?'upi\u0161i po\u010detno stanje':'po\u010detno: '+fmt2(V.bgn[0])+' EUR')+'</div></div>';
   h+='</div>';
@@ -5117,22 +5174,23 @@ function renderCashflow() {
     h+='<tr class="'+rowCls+'"><td class="lbl'+(l.g==='n'?'-bold':'')+'">'+l.l+'</td>';
     for (var vi=0;vi<7;vi++) {
       var x=v[vi];
-      if (l.g==='b') { h+='<td class="num" style="color:var(--label3)">'+(x==null?'\u2014':fmt2(x))+'</td>'; continue; }
+      if (l.g==='b') { h+='<td class="num" style="color:'+((x!=null && x<0)?'var(--red)':'var(--label3)')+'">'+(x==null?'\u2014':((x<0?'\u2212':'')+fmt2(x)))+'</td>'; continue; }
       if (!x) { h+='<td class="num" style="color:var(--label4)">\u2014</td>'; continue; }
-      var col = l.g==='n' ? (x>=0?'var(--green)':'var(--red)') : l.g==='in' ? 'var(--green)' : (l.id==='loan'?'var(--orange)':'var(--red)');
+      var jeLoan=(l.id==='loan');
+      var col = l.g==='n' ? (x>=0?'var(--green)':'var(--red)') : l.g==='in' ? 'var(--green)' : (jeLoan?(x>0?'var(--green)':'var(--red)'):'var(--red)');
       var txList=(R.tx[l.id]||[])[vi]||[];
       var tipAttr='';
       if (txList.length) {
         var tipHtml='<div class="pnTipTitle">'+DAYN[vi]+' '+days[vi].getDate()+'.'+(days[vi].getMonth()+1)+'.</div>';
         txList.slice(0,9).forEach(function(t){
-          tipHtml+='<div class="pnTipRow"><span>'+(t.o||l.l).slice(0,32)+'</span><span>'+fmt2(t.a)+' \u20ac</span></div>';
+          tipHtml+='<div class="pnTipRow"><span>'+(t.o||l.l).slice(0,jeLoan?44:32)+'</span><span style="white-space:nowrap">'+(jeLoan?((t.a<0?'\u2212':'+')+fmt2(t.a)):fmt2(t.a))+' \u20ac</span></div>';
         });
         if (txList.length>9) tipHtml+='<div class="pnTipRow"><span>\u2026i jo\u0161 '+(txList.length-9)+'</span><span></span></div>';
         tipAttr=' data-pntip="'+tipHtml.replace(/"/g,'&quot;')+'" onmouseenter="showPnTip(event,this)" onmouseleave="hidePnTip()"';
       }
-      h+='<td class="num" style="color:'+col+';font-weight:'+(l.g==='n'?'700':'500')+(txList.length?';cursor:help;text-decoration:underline;text-decoration-style:dotted;text-underline-offset:3px':'')+'"'+tipAttr+'>'+fmt2(x)+'</td>';
+      h+='<td class="num" style="color:'+col+';font-weight:'+(l.g==='n'?'700':'500')+(txList.length?';cursor:help;text-decoration:underline;text-decoration-style:dotted;text-underline-offset:3px':'')+'"'+tipAttr+'>'+(jeLoan?((x<0?'\u2212':'+')+fmt2(x)):((l.g==='n' && x<0?'\u2212':'')+fmt2(x)))+'</td>';
     }
-    h+='<td class="num" style="font-weight:700">'+(tot==null?'\u2014':fmt2(tot))+'</td></tr>';
+    h+='<td class="num" style="font-weight:700'+((l.id==='loan' && tot)?(';color:'+(tot>0?'var(--green)':'var(--red)')):'')+'">'+(tot==null?'\u2014':((l.id==='loan' && tot)?((tot<0?'\u2212':'+')+fmt2(tot)):((l.g==='n' && tot<0?'\u2212':'')+fmt2(tot))))+'</td></tr>';
   });
   h+='</tbody></table></div>';
   h+=cfRucnoPopisHtml(R.days.map(cfKey));
@@ -5391,6 +5449,12 @@ function izvodRedak(datum, iznos, opis, strojni, ref){
   kandidati=kandidati.filter(function(k){
     return !PDF_ROWS.some(function(o){ return o.akcija==='upari' && o.cilj && o.cilj.kat===k.kat && o.cilj.mo===k.mo && o.cilj.ri===k.ri; });
   });
+  // Pozajmice (v174): isplata s računa smije se upariti samo s POVRATOM, a uplata na račun
+  // samo s PRIMLJENOM pozajmicom — inače bi povrat od 52.000 zatvorio primljenu pozajmicu istog iznosa.
+  kandidati=kandidati.filter(function(k){
+    if (k.kat!=='pozajmice') return true;
+    return (iznos<0)===pnJePovrat(k.r);
+  });
   // Poziv na broj (npr. 1047) pronađen u nazivu računa ("PONUDA BR:1047/01") — jak signal.
   if (ref) {
     var reRef=new RegExp('(^|[^0-9])'+String(ref).replace(/[^0-9]/g,'')+'(?![0-9])');
@@ -5407,11 +5471,16 @@ function izvodRedak(datum, iznos, opis, strojni, ref){
   var _mo=parseInt(String(datum).split('.')[1],10)-1;
   if (isNaN(_mo)||_mo<0||_mo>11) _mo=new Date().getMonth();
   var _moPl=pnMjesecPlace(kat, datum, opisPun);
+  // Nayaxova isplata kartične prodaje (v175): UPLATA od Nayaxa nije trošak, a prihod se
+  // već vodi kroz Prodaju po danima — redak se zato ne knjiži. Naučeno pravilo
+  // "Nayax -> NAYAX" vrijedi za Nayaxove RAČUNE (isplate s računa) i dalje kao dosad.
+  var _nayaxIsplata = (parseFloat(iznos)>0) && /nayax/i.test(opisPun) && !vecKnjizeno;
   return {
     datum:datum, opis:opis||'(bez opisa)', iznos:iznos, kat:kat, naucenaKat:!!naucenaKat,
     kandidati:kandidati, vecKnjizeno:vecKnjizeno, mjesec:(_moPl!=null?_moPl:_mo), mjesecIzvoda:_mo, opisPun:opisPun,
-    akcija: vecKnjizeno ? 'preskoci' : (podudaranje ? 'upari' : 'nova'),
-    cilj: podudaranje ? {kat:podudaranje.kat, mo:podudaranje.mo, ri:podudaranje.ri} : null,
+    akcija: (vecKnjizeno || _nayaxIsplata) ? 'preskoci' : (podudaranje ? 'upari' : 'nova'),
+    preskociRazlog: _nayaxIsplata ? 'Isplata karti\u010dne prodaje (Nayax) \u2014 ne knji\u017ei se, prihod se vodi kroz Prodaju po danima' : '',
+    cilj: (podudaranje && !_nayaxIsplata) ? {kat:podudaranje.kat, mo:podudaranje.mo, ri:podudaranje.ri} : null,
     podudaranjeRazlog: podudaranje ? podudaranje.razlog : '',
     vecRazlog: _evidOpis,
     ukljuci:true, dupliciran:false, podudaranje:podudaranje, ref:ref||''
@@ -6133,12 +6202,13 @@ function renderPdfPreview() {
   for (var i=0;i<PDF_ROWS.length;i++) {
     var r=PDF_ROWS[i];
     var presk=(r.akcija==='preskoci');
-    h+='<tr style="'+(presk?'opacity:.45':'')+'">';
+    h+='<tr style="'+(presk?('opacity:'+(r.preskociRazlog?'.8':'.45')):'')+'">';
     h+='<td class="lbl">'+r.datum+'</td>';
     h+='<td class="num" style="color:'+(r.iznos<0?'var(--red)':'var(--green)')+';font-weight:600">'+fmt2(r.iznos)+'</td>';
     h+='<td class="lbl" style="max-width:240px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap" title="'+izvodNaziv(r).replace(/"/g,'&quot;')+'">'+r.opis+
        (r.ref?'<br><span style="font-size:10.5px;font-weight:600;color:var(--label3)">poziv na broj '+r.ref+'</span>':'')+
-       (r.vecKnjizeno?'<br><span style="font-size:9.5px;font-weight:700;color:var(--red);letter-spacing:.3px">'+(r.vecRazlog?String(r.vecRazlog).toUpperCase():'VEĆ PROKNJIŽEN RANIJIM UVOZOM')+'</span>':'')+'</td>';
+       (r.vecKnjizeno?'<br><span style="font-size:9.5px;font-weight:700;color:var(--red);letter-spacing:.3px">'+(r.vecRazlog?String(r.vecRazlog).toUpperCase():'VEĆ PROKNJIŽEN RANIJIM UVOZOM')+'</span>':'')+
+       ((presk && r.preskociRazlog)?'<br><span style="font-size:9.5px;font-weight:700;color:var(--nav-600);letter-spacing:.3px" title="'+String(r.preskociRazlog).replace(/"/g,'&quot;')+'">ISPLATA KARTI\u010cNE PRODAJE (NAYAX)</span>':'')+'</td>';
 
     // ŠTO UČINITI
     h+='<td style="padding:2px 3px"><select class="pdfAkc" data-i="'+i+'" style="width:100%;font-size:11px;padding:3px 4px;border-radius:7px;border:1px solid var(--sep);background:var(--surface);color:var(--label)">';
@@ -6170,10 +6240,11 @@ function renderPdfPreview() {
       h+='<select class="pdfKat" data-i="'+i+'" style="font-size:11px;padding:3px 4px;border-radius:7px;border:1px solid var(--sep);background:var(--surface);color:var(--nav-600);font-weight:600">'+pnKatOpcije(r.kat)+'</select>';
       h+='<select class="pdfMo" data-i="'+i+'" style="font-size:11px;padding:3px 4px;border-radius:7px;border:1px solid var(--sep);background:var(--surface);color:var(--label2)">'+pnMjesecOpcije(r.mjesec)+'</select>';
       h+='</div>';
+      if (r.kat==='pozajmice') h+='<span style="color:var(--label3);font-size:10px;display:block">'+(parseFloat(r.iznos)<0?'isplata s ra\u010duna \u2192 knji\u017ei se kao <b style="color:var(--red)">povrat pozajmice</b> (odljev)':'uplata na ra\u010dun \u2192 knji\u017ei se kao <b style="color:var(--green)">primljena pozajmica</b> (priljev)')+'</span>';
       if (pnJePlaca(r.kat)) h+='<span style="color:var(--label3);font-size:10px;display:block">pla\u0107a: tro\u0161ak u mjesecu obra\u010duna ('+MNAMES[r.mjesec]+'), isplata '+String(r.datum).slice(0,6)+' u nov\u010danom tijeku</span>';
       if (r.naucenaKat) h+='<span style="color:var(--nav-500);font-size:10px;font-weight:600">&#10003; kategorija zapamćena od prije</span>';
     } else {
-      h+='<span style="color:var(--label3)">ne knjiži se</span>';
+      h+='<span style="color:var(--label3)">ne knjiži se'+(r.preskociRazlog?' \u2014 prihod je ve\u0107 u Prodaji po danima':'')+'</span>';
     }
     h+='</td>';
     h+='<td style="padding:2px 3px;text-align:center"><button class="del-btn" onclick="PDF_ROWS.splice('+i+',1);renderPdfPreview();">&times;</button></td>';
@@ -6291,10 +6362,13 @@ function potvrdiPdfUvoz() {
     var kat=r.kat, mo=(r.mjesec!=null && r.mjesec>=0 && r.mjesec<12) ? r.mjesec : moIzvod;
     if (!TD[kat]) { TD[kat]=[]; for (var m2=0;m2<12;m2++) TD[kat].push([]); }
     if (!TD[kat][mo]) TD[kat][mo]=[];
-    TD[kat][mo].push({
+    var _nova={
       datum:dat, iznos:Math.abs(r.iznos), tvrtka:izvodNaziv(r), vpl:'', placeno:dat, izvod:1,
       uplate:[{d:dat, i:Math.abs(r.iznos), izv:1, ref:r.opis}]
-    });
+    };
+    // isplata s računa svrstana u Pozajmice je POVRAT pozajmice, a ne nova primljena
+    if (kat==='pozajmice' && parseFloat(r.iznos)<0) _nova.vrsta='povrat';
+    TD[kat][mo].push(_nova);
     syncTDtoP(kat);
     nNovih++;
     pnZapamtiPotpis(pnPotpisIzvoda(r));
@@ -9469,7 +9543,10 @@ function pnIspravakRubrika(){
       if (!TD[u][m]) TD[u][m]=[];
       for (var i=0;i<rows.length;i++){
         var r=rows[i];
-        if (parseFloat(r.iznos)>0 && test(String(r.tvrtka||''))) { TD[u][m].push(r); pomaknuto++; }
+        if (parseFloat(r.iznos)>0 && test(String(r.tvrtka||''))) {
+          if (u==='pozajmice' && !r.vrsta && /povrat/i.test(String(r.tvrtka||''))) r.vrsta='povrat';   // v174
+          TD[u][m].push(r); pomaknuto++;
+        }
         else ostaju.push(r);
       }
       TD[iz][m]=ostaju.length?ostaju:[{datum:'',iznos:0,tvrtka:'',vpl:'',placeno:''}];
@@ -9626,8 +9703,10 @@ function pnObnovaIzIzvoda(){
     var dm=String(dan<10?'0'+dan:dan)+'.'+String(_mjIzv<10?'0'+_mjIzv:_mjIzv)+'.';
     // uplate[] mora postojati — po njemu pnVecEvidentirano prepoznaje da je stavka već tu,
     // pa se pri sljedećoj provjeri ne stvori dvostruki redak
-    TD[kat][mj].push({datum:dm, iznos:iznos, tvrtka:(opis?opis.toUpperCase():'(iz izvoda)'), vpl:'', placeno:dm, izvod:1,
-      uplate:[{d:dm, i:iznos, izv:1, ref:'obnovljeno iz izvoda'}]});
+    var _obn={datum:dm, iznos:iznos, tvrtka:(opis?opis.toUpperCase():'(iz izvoda)'), vpl:'', placeno:dm, izvod:1,
+      uplate:[{d:dm, i:iznos, izv:1, ref:'obnovljeno iz izvoda'}]};
+    if (kat==='pozajmice' && /povrat|vra[\u0107c]anj|vra[\u0107c]en/i.test(opis)) _obn.vrsta='povrat';
+    TD[kat][mj].push(_obn);
     syncTDtoP(kat); vraceno++;
   }
   if (vraceno) {
@@ -9639,6 +9718,58 @@ function pnObnovaIzIzvoda(){
     if (typeof pnSyncOznaci==='function') { pnSyncOznaci('pn_td'); pnSyncOznaci('pn_p'); pnSyncOznaci('pn_p_full'); }
   }
   return vraceno;
+}
+
+// Jednokratno (v174): povrat pozajmice Jošku Kerumu od 15.12.2026. (52.000,00 EUR) upisan je
+// u Ostale troškove jer rubrika Pozajmice nije znala za povrat. Premješta se u Pozajmice kao
+// Povrat; istovjetna stavka upisana i u Pozajmice (kao primljena) se uklanja. Stare oznake
+// obiju stavki idu na popis obrisanih, a nova stavka dobiva svoju oznaku — inače bi ih
+// spajanje s drugim uređajem vratilo. Oznaka je izvedena iz sadržaja, pa je svaki uređaj
+// izračuna jednako.
+function pnPovratMigracija(){
+  var FLAG='pn_povrat_migracija_1';
+  try { if (localStorage.getItem(FLAG)) return null; } catch(e){}
+  var gotovo=function(v){ try { localStorage.setItem(FLAG,'1'); } catch(e){} return v; };
+  if (!TD.razno || !TD.pozajmice) return gotovo(null);
+  var MJ=11, STARE={t17wisuq:1, t1mlahrq:1};
+  var jeTaj=function(r){
+    return r && !r.vrsta && Math.abs((parseFloat(r.iznos)||0)-52000)<0.01 &&
+           /povrat/i.test(String(r.tvrtka||'')) && /pozajm/i.test(String(r.tvrtka||'')) &&
+           (STARE[r.id] || String(r.datum||'').indexOf('15.12')===0);
+  };
+  // Sve zatečene kopije te stavke: u Ostalim troškovima i (bez vrste) u Pozajmicama.
+  // Uređaj na kojem se prvi put pokreće stariji ispravak rubrika zna stavku iz Ostalih
+  // troškova sam prebaciti u Pozajmice kao primljenu — zato se traži na oba mjesta.
+  var nadjene=[];
+  (TD.razno[MJ]||[]).forEach(function(r){ if (jeTaj(r)) nadjene.push({kat:'razno', r:r}); });
+  (TD.pozajmice[MJ]||[]).forEach(function(r){ if (jeTaj(r)) nadjene.push({kat:'pozajmice', r:r}); });
+  if (!nadjene.length) return gotovo(null);
+  var uzor=nadjene[0].r;
+  var nova={datum:uzor.datum, iznos:Math.abs(parseFloat(uzor.iznos)||0), tvrtka:uzor.tvrtka, vpl:uzor.vpl||'', placeno:uzor.placeno||'', vrsta:'povrat'};
+  // ako je neka od kopija već potvrđena izvodom, potvrda se prenosi na povrat
+  nadjene.forEach(function(n){
+    var x=n.r;
+    if (x.izvod && !nova.izvod) { nova.izvod=1; if (x.placeno) nova.placeno=x.placeno; }
+    if (x.uplate && x.uplate.length && !(nova.uplate && nova.uplate.length)) nova.uplate=JSON.parse(JSON.stringify(x.uplate));
+    if (x.bezRata && !(nova.uplate && nova.uplate.length)) nova.bezRata=x.bezRata;
+  });
+  nova.id='t'+tdHash('pozajmice|'+MJ+'|povrat|'+tdKljucRetka(nova));
+  nova.mt=Date.now();
+  // uklanjanje starih kopija — bilježi se kao svako drugo brisanje, da ih spajanje ne vrati
+  var izRazno=false, dvojnik=false;
+  nadjene.forEach(function(n){
+    try { tdZapamtiBrisanje(n.r); } catch(e){}
+    var polje=TD[n.kat][MJ], i=polje.indexOf(n.r);
+    if (i>=0) polje.splice(i,1);
+    if (n.kat==='razno') izRazno=true; else dvojnik=true;
+  });
+  if (!TD.razno[MJ].length) TD.razno[MJ].push({datum:'',iznos:0,tvrtka:'',vpl:'',placeno:''});
+  // prazan redak-predložak ne ostaje ispred stvarne stavke; povrat se ne dodaje dvaput
+  TD.pozajmice[MJ]=(TD.pozajmice[MJ]||[]).filter(function(r){ return !tdPrazanRedak(r); });
+  if (!TD.pozajmice[MJ].some(function(r){ return r.id===nova.id; })) TD.pozajmice[MJ].push(nova);
+  syncTDtoP('razno'); syncTDtoP('pozajmice');
+  saveAll();                               // pn_td, pn_p i pn_p_full; promjena se sama bilježi za slanje u oblak
+  return gotovo({iznos:nova.iznos, izRazno:izRazno, dvojnik:(dvojnik && (izRazno || nadjene.length>1)), potvrdjeno:!!(nova.izvod || (nova.uplate && nova.uplate.length))});
 }
 
 // VAŽNO: jednokratni ispravci smiju se pokrenuti tek NAKON povlačenja iz oblaka.
@@ -9682,6 +9813,19 @@ function pnJednokratniIspravci(){
                 '\n\nNe treba ih unositi ponovno. Ako djelatnik ne spada u management, prebacite ih u '+
                 'Transakcije \u2192 Pla\u0107e \u2013 Ostali.',
                 {title:'Preslo\u017eene stavke pla\u0107e'});
+      }
+    } catch(e){}
+    try {
+      var _pv=pnPovratMigracija();
+      // popis "Najveći troškovi" gradi se jednom; bez ovoga bi do osvježavanja pokazivao stari iznos
+      if (_pv) { try { if (typeof buildTopTroskovi==='function') buildTopTroskovi(); } catch(e7){} }
+      if (_pv && typeof pnAlert==='function') {
+        pnAlert('Povrat pozajmice od '+fmt2(_pv.iznos)+' EUR (15.12.) '+
+                (_pv.izRazno?'premje\u0161ten je iz Ostalih tro\u0161kova u rubriku Pozajmice i ozna\u010den kao Povrat.':'ozna\u010den je u rubrici Pozajmice kao Povrat.')+
+                (_pv.dvojnik?'\n\nIsta stavka bila je upisana i u Pozajmice kao primljena pozajmica \u2014 taj je dvostruki unos uklonjen.':'')+
+                '\n\nPovrat ne ulazi u tro\u0161kove ni u rezultat; umanjuje otvoreno stanje pozajmica.'+
+                (_pv.potvrdjeno?'':'\n\nU nov\u010dani tijek u\u0107i \u0107e kao odljev \u010dim se potvrdi izvodom (uvoz izvoda od 15.12. ili gumb Potvrdi u Cash flowu).'),
+                {title:'Povrat pozajmice'});
       }
     } catch(e){}
     osvjezi=true;
@@ -9748,6 +9892,9 @@ function uvozKompletanBackup() {
         Object.keys(backup.podaci).forEach(function(key){
           try { localStorage.setItem(key, backup.podaci[key]); } catch(err) {}
         });
+        // Kopija nastala prije v174 nema zastavicu migracije povrata pozajmice — brišemo je
+        // i ovdje, da se ispravak nakon učitavanja ponovno primijeni na uvezene podatke.
+        try { if (!Object.prototype.hasOwnProperty.call(backup.podaci,'pn_povrat_migracija_1')) localStorage.removeItem('pn_povrat_migracija_1'); } catch(e) {}
         try { localStorage.setItem('pn_backup_uvezen','1'); } catch(e) {}
         pnAlert('\u2713 Backup uvezen ('+brojKljuceva+' stavki). Aplikacija \u0107e se sada ponovno u\u010ditati.').then(function(){ location.reload(); });
         });
@@ -10270,6 +10417,20 @@ for (var _ri=0; _ri<ROWS.length; _ri++) { if (!P[ROWS[_ri].key]) P[ROWS[_ri].key
   if (popravljeno) {
     try { localStorage.setItem('pn_p', JSON.stringify(P)); localStorage.setItem('pn_p_full', JSON.stringify(P)); } catch(e){}
   }
+})();
+// Pozajmice (v174): čim postoji ijedan povrat, iznos po mjesecima računa se iz stavki.
+// Uređaj koji još radi na starijoj verziji povrat zbraja kao primljenu pozajmicu i takav
+// zbroj pošalje u oblak — ovdje se ispravlja pri svakom pokretanju.
+(function(){
+  try {
+    if (!TD.pozajmice || !TAB_TO_P.pozajmice) return;
+    var ima=false;
+    for (var m=0;m<12;m++) (TD.pozajmice[m]||[]).forEach(function(r){ if (pnJePovrat(r)) ima=true; });
+    if (!ima) return;
+    var prije=JSON.stringify(P.pozajmice_s||[]);
+    syncTDtoP('pozajmice');
+    if (JSON.stringify(P.pozajmice_s)!==prije) { localStorage.setItem('pn_p', JSON.stringify(P)); localStorage.setItem('pn_p_full', JSON.stringify(P)); }
+  } catch(e){}
 })();
 if (window.__RO__) document.body.setAttribute('data-ro','true');
 applySettingsToHeader();
@@ -11065,7 +11226,11 @@ function izvRDG(){
     getKeys(sec).forEach(function(k){
       var arr=[]; for (var i=0;i<12;i++) arr.push(getRowVal(k,i)||0);
       var ima=false; mj.forEach(function(i){ if(arr[i]) ima=true; });
-      if (ima) rows.push(red((ROWS.filter(function(r){return r.key===k;})[0]||{}).lbl||k, arr));
+      if (!ima) return;
+      var _lbl=(ROWS.filter(function(r){return r.key===k;})[0]||{}).lbl||k;
+      if (sec==='financ') {            // pozajmice: primljeno − vraćeno, smije biti negativno
+        var _s=0, _r=[_lbl]; mj.forEach(function(i){ _s+=arr[i]||0; _r.push(fmt2z(arr[i]||0)); }); _r.push(fmt2z(_s)); rows.push(_r);
+      } else rows.push(red(_lbl, arr));
     });
   });
   return rows;
@@ -11077,11 +11242,18 @@ function izvTransakcije(catId){
     ((TD[catId]||[])[m]||[]).forEach(function(r){
       var iz=parseFloat(r.iznos)||0;
       if (!r.datum && !r.tvrtka && !iz) return;
+      if (catId==='pozajmice') {
+        if (rows.length===1 && rows[0].length===5) rows[0].splice(2,0,'Vrsta');
+        iz=iz*pnPredznak(r); uk+=iz;
+        rows.push([ (r.datum||''), (r.tvrtka||''), (pnJePovrat(r)?'Povrat':'Primljeno'), fmt2z(iz), (r.vpl||''), (r.placeno||'') ]);
+        return;
+      }
       uk+=iz;
       rows.push([ (r.datum||''), (r.tvrtka||''), fmt2(iz), (r.vpl||''), (r.placeno||'') ]);
     });
   });
-  if (rows.length>1) rows.push(['UKUPNO','',fmt2(uk),'','']);
+  if (rows.length>1 && catId==='pozajmice') rows.push(['OTVORENO STANJE (primljeno \u2212 vra\u0107eno)','','',fmt2z(uk),'','']);
+  else if (rows.length>1) rows.push(['UKUPNO','',fmt2(uk),'','']);
   return rows;
 }
 function izvProdajaPoDanima(){
