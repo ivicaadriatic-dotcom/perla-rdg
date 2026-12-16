@@ -1380,7 +1380,7 @@ body.mob #tab-transakcije .chip::after{display:none}
     </div>
   </div>
   <div id="nav"></div>
-  <div class="side-f">&#169; Perla Note 2026 &middot; <span id="verOznaka">v175</span></div>
+  <div class="side-f">&#169; Perla Note 2026 &middot; <span id="verOznaka">v176</span></div>
 </div>
 <div id="main">
 <div id="sideOverlay" onclick="toggleSidebar()"></div>
@@ -1823,7 +1823,7 @@ if (typeof Chart !== 'undefined') {
 // ═══════════════════════════════════════════
 // GLOBALS
 // ═══════════════════════════════════════════
-var PN_VERZIJA = 'v175';   // \u2190 podi\u0107i uz svaku novu inacicu (mora se slagati s VERZIJA u sw.js)
+var PN_VERZIJA = 'v176';   // \u2190 podi\u0107i uz svaku novu inacicu (mora se slagati s VERZIJA u sw.js)
 try { document.getElementById('verOznaka').textContent = PN_VERZIJA; } catch(e) {}   // oznaka u kutu uvijek prati PN_VERZIJA
 var MONTHS = ['I','II','III','IV','V','VI','VII','VIII','IX','X','XI','XII'];
 var MNAMES = ['Sije\u010danj','Velja\u010da','O\u017eujak','Travanj','Svibanj','Lipanj','Srpanj','Kolovoz','Rujan','Listopad','Studeni','Prosinac'];
@@ -1930,6 +1930,18 @@ var TAB_TO_P = {
   banka:'banka_s', javni_bilj:'javni_s', pdv:'pdv_s', odvjetnik:'odvj_s',
   clanarina_hgk:'hgk_s', telefon:'tel_s', internet:'inet_s', razno:'razno_s', pozajmice:'pozajmice_s'
 };
+
+// ── Leasing aparati (v176) ──
+// Vodi se kao vlastita rubrika (isti mehanizam kao NAYAX), s nepromjenjivim ključem, da je
+// svaki uređaj stvori pod istim imenom. Ako je korisnik rubriku s riječi "leasing" već sam
+// dodao, koristi se ta.
+var PN_LEASING_KLJUC = 'custom_leasing';
+function pnLeasingKat(){
+  var i;
+  for (i=0;i<ROWS.length;i++) if (ROWS[i].key===PN_LEASING_KLJUC) return ROWS[i].key;
+  for (i=0;i<ROWS.length;i++) if (String(ROWS[i].key).indexOf('custom_')===0 && /leasing/i.test(String(ROWS[i].lbl||''))) return ROWS[i].key;
+  return null;
+}
 
 var TD_TABS = ['prihodi26','place_mgmt','place_ostali','knjigovodstvo','nabava_proteina',
   'nabava_casa','banka','javni_bilj','pdv','odvjetnik','clanarina_hgk','telefon','internet','razno','pozajmice'];
@@ -2416,16 +2428,10 @@ function buildCharts() {
   });
 
   if (chartS) chartS.destroy();
-  var pK=getKeys('place'), fK=getKeys('fiksni'), oK=getKeys('ostali');
-  var sv0=0,sv1=0,sv2=0, j;
-  for (j=0; j<pK.length; j++) sv0+=sumA(P[pK[j]]);
-  for (j=0; j<fK.length; j++) sv1+=sumA(P[fK[j]]);
-  for (j=0; j<oK.length; j++) sv2+=sumA(P[oK[j]]);
-  var sVals=[sv0,sv1,sv2];
-  var sLbls=['Pla\u0107e','Fiksni','Ostali'];
-  var sBg=['rgba(245,158,11,.85)','rgba(239,68,68,.85)','rgba(139,92,246,.85)'];
+  var _st=pnStrukturaTroskova();
+  var sVals=_st.val, sLbls=_st.lbl, sBg=_st.bg;
 
-  var sTot=sVals.reduce(function(a,b){return a+b;},0);
+  var sTot=_st.tot;
   var sEmpty = sTot<=0;
   chartS = new Chart(document.getElementById('cS'), {
     type:'doughnut',
@@ -2450,21 +2456,40 @@ function buildCharts() {
     }
   });
 
-  var cSLegendEl=document.getElementById('cSLegend');
-  if (cSLegendEl) {
-    var legH='';
-    for (var _si=0; _si<sLbls.length; _si++) {
-      if (!sVals[_si]) continue;
-      var _pct = sTot>0 ? ((sVals[_si]/sTot)*100).toFixed(1) : '0.0';
-      legH+='<div style="display:flex;align-items:center;justify-content:space-between;padding:5px 0;border-bottom:1px solid var(--sep2);font-size:12px">';
-      legH+='<span style="display:flex;align-items:center;gap:7px"><span style="width:9px;height:9px;border-radius:3px;background:'+sBg[_si]+';flex:0 0 9px"></span>'+sLbls[_si].toUpperCase()+'</span>';
-      legH+='<span><b>'+fmt2(sVals[_si])+' €</b> <span style="color:var(--label3);margin-left:6px">'+_pct+' %</span></span></div>';
-    }
-    cSLegendEl.innerHTML=legH;
-  }
+  pnStrukturaLegenda(_st);
   refreshKPI(c26);
 }
 
+// Struktura troškova (v176): Plaće / Fiksni / Leasing aparati / Ostali.
+// Leasing je izdvojen iz svoje sekcije u zaseban dio, da se vidi sam za sebe; zbroj svih
+// dijelova i dalje je jednak ukupnim rashodima. Iznosi prate odabrano razdoblje.
+function pnStrukturaTroskova(){
+  var pK=getKeys('place'), fK=getKeys('fiksni'), oK=getKeys('ostali');
+  var L=pnLeasingKat(), filt=(typeof pFilt==='function') ? pFilt : function(a){ return a; };
+  var zb=function(keys){ var t=0; for (var j=0;j<keys.length;j++) { if (keys[j]===L) continue; t+=sumA(filt(P[keys[j]]||mk12())); } return t; };
+  var lbl=['Pla\u0107e','Fiksni'], val=[zb(pK), zb(fK)], bg=['rgba(245,158,11,.85)','rgba(239,68,68,.85)'], uvijek=[false,false];
+  if (L && (pK.indexOf(L)>=0 || fK.indexOf(L)>=0 || oK.indexOf(L)>=0)) {
+    var red=ROWS.filter(function(r){ return r.key===L; })[0];
+    lbl.push((red && red.lbl) || 'Leasing aparati'); val.push(sumA(filt(P[L]||mk12()))); bg.push('rgba(0,122,255,.88)'); uvijek.push(true);
+  }
+  lbl.push('Ostali'); val.push(zb(oK)); bg.push('rgba(139,92,246,.85)'); uvijek.push(false);
+  var tot=0; for (var i=0;i<val.length;i++) tot+=val[i];
+  return {lbl:lbl, val:val, bg:bg, uvijek:uvijek, tot:tot};
+}
+// Legenda ispod grafa. Crta se i pri svakom osvježavanju — dosad se crtala samo jednom,
+// pa je nakon promjene podataka ili razdoblja pokazivala stare iznose.
+function pnStrukturaLegenda(st){
+  var el=document.getElementById('cSLegend'); if (!el) return;
+  var h='';
+  for (var i=0;i<st.lbl.length;i++) {
+    if (!st.val[i] && !st.uvijek[i]) continue;
+    var pct = st.tot>0 ? ((st.val[i]/st.tot)*100).toFixed(1) : '0.0';
+    h+='<div style="display:flex;align-items:center;justify-content:space-between;padding:5px 0;border-bottom:1px solid var(--sep2);font-size:12px">';
+    h+='<span style="display:flex;align-items:center;gap:7px"><span style="width:9px;height:9px;border-radius:3px;background:'+st.bg[i]+';flex:0 0 9px"></span>'+String(st.lbl[i]).toUpperCase()+'</span>';
+    h+='<span><b>'+fmt2(st.val[i])+' \u20ac</b> <span style="color:var(--label3);margin-left:6px">'+pct+' %</span></span></div>';
+  }
+  el.innerHTML=h;
+}
 function refreshCharts() {
   var c26=calc26();
   if (typeof pFilt==='function') c26={prihodi:pFilt(c26.prihodi), rashodi:pFilt(c26.rashodi), dobit:pFilt(c26.dobit)};
@@ -2486,12 +2511,22 @@ function refreshCharts() {
     chartD.data.datasets[0].data=c26.dobit; chartD.data.datasets[0].backgroundColor=bg; chartD.update();
   }
   if (chartS) {
-    var pK=getKeys('place'), fK=getKeys('fiksni'), oK=getKeys('ostali');
-    var sv0=0,sv1=0,sv2=0,j;
-    for (j=0; j<pK.length; j++) sv0+=sumA(pFilt(P[pK[j]]));
-    for (j=0; j<fK.length; j++) sv1+=sumA(pFilt(P[fK[j]]));
-    for (j=0; j<oK.length; j++) sv2+=sumA(pFilt(P[oK[j]]));
-    chartS.data.datasets[0].data=[sv0,sv1,sv2]; chartS.update();
+    var _st=pnStrukturaTroskova();
+    if (_st.tot>0) {
+      chartS.data.labels=_st.lbl;
+      chartS.data.datasets[0].data=_st.val; chartS.data.datasets[0].backgroundColor=_st.bg;
+      chartS.data.datasets[0].borderRadius=4; chartS.data.datasets[0].spacing=3;
+      chartS.options.centerText={label:'Ukupno', value:fmt2(_st.tot)+' EUR'};
+      chartS.options.plugins.tooltip.enabled=true;
+    } else {
+      chartS.data.labels=['Nema podataka'];
+      chartS.data.datasets[0].data=[1]; chartS.data.datasets[0].backgroundColor=['#e2e5ec'];
+      chartS.data.datasets[0].borderRadius=0; chartS.data.datasets[0].spacing=0;
+      chartS.options.centerText={label:'Nema tro\u0161kova', value:'jo\u0161 uneseno'};
+      chartS.options.plugins.tooltip.enabled=false;
+    }
+    chartS.update();
+    pnStrukturaLegenda(_st);
   }
   refreshKPI(c26);
   try { if (document.getElementById('cArtikli') && typeof buildArtikliChart==='function') buildArtikliChart(); } catch(e) {}
@@ -5444,6 +5479,9 @@ function izvodRedak(datum, iznos, opis, strojni, ref){
 
   var naucenaKat=pravioZaPartnera(opis);
   var kat=naucenaKat||(iznos<0?'razno':'prihodi26');
+  // Leasing aparati (v176): pravilo "Grenke" vrijedi za isplate (rate leasinga). UPLATA od
+  // Grenkea nije trošak leasinga, pa ide kamo i svaka druga uplata — u Prihode.
+  if (iznos>0 && kat && kat===pnLeasingKat()) { kat='prihodi26'; naucenaKat=null; }
   var kandidati=pnKandidati(amtAbs, opis, datum);
   // Račun koji je u ovom uvozu već uparen s drugim retkom izvoda nije ponuđen ponovno.
   kandidati=kandidati.filter(function(k){
@@ -9772,6 +9810,65 @@ function pnPovratMigracija(){
   return gotovo({iznos:nova.iznos, izRazno:izRazno, dvojnik:(dvojnik && (izRazno || nadjene.length>1)), potvrdjeno:!!(nova.izvod || (nova.uplate && nova.uplate.length))});
 }
 
+// Jednokratno (v176): rubrika "Leasing aparati". Računi GRENKE leasinga dosad su završavali
+// u Ostalim troškovima; korisnik ih želi pratiti zasebno. Migracija:
+//  1. doda rubriku u Fiksne troškove (ako je još nema),
+//  2. premjesti sve Grenke stavke iz Ostalih troškova u nju, u isti mjesec,
+//  3. doda pravilo knjiženja, da novi Grenke računi ubuduće idu u Leasing aparati.
+// Stare oznake premještenih stavki idu na popis obrisanih, a stavke u novoj rubrici dobivaju
+// nove oznake izvedene iz sadržaja — svaki uređaj ih izračuna jednako, pa ih spajanje s
+// drugim uređajem ni ne udvostruči ni ne vrati na staro mjesto.
+function pnLeasingMigracija(){
+  var FLAG='pn_leasing_migracija_1';
+  try { if (localStorage.getItem(FLAG)) return null; } catch(e){}
+  var gotovo=function(v){ try { localStorage.setItem(FLAG,'1'); } catch(e){} return v; };
+  if (!TD.razno) return gotovo(null);
+  var kljuc=pnLeasingKat(), novaRubrika=false, i;
+  if (!kljuc) {
+    kljuc=PN_LEASING_KLJUC; novaRubrika=true;
+    var gdje=-1;
+    for (i=0;i<ROWS.length;i++) if (ROWS[i].sec==='fiksni') gdje=i;
+    ROWS.splice(gdje>=0 ? gdje+1 : ROWS.length, 0, {key:kljuc, lbl:'Leasing aparati', sec:'fiksni'});
+  }
+  if (!P[kljuc]) P[kljuc]=mk12();
+  var redak=null;
+  for (i=0;i<ROWS.length;i++) if (ROWS[i].key===kljuc) redak=ROWS[i];
+  pnPrijaviVlastituRubriku(redak);
+  if (!TD[kljuc]) { TD[kljuc]=[]; for (var _m0=0;_m0<12;_m0++) TD[kljuc].push([{datum:'',iznos:0,tvrtka:'',vpl:'',placeno:''}]); }
+  // premještanje Grenke stavki
+  var pomaknuto=0, iznosUk=0, sad=Date.now();
+  for (var m=0;m<12;m++) {
+    var rows=TD.razno[m]||[], ostaju=[], bilo=false;
+    for (i=0;i<rows.length;i++) {
+      var r=rows[i];
+      if (!tdPrazanRedak(r) && /grenke/i.test(String(r.tvrtka||''))) {
+        try { tdZapamtiBrisanje(r); } catch(e){}
+        var n=JSON.parse(JSON.stringify(r));
+        delete n.id; delete n.fp; n.mt=sad;
+        if (!TD[kljuc][m]) TD[kljuc][m]=[];
+        TD[kljuc][m]=TD[kljuc][m].filter(function(x){ return !tdPrazanRedak(x); });
+        TD[kljuc][m].push(n);
+        pomaknuto++; iznosUk+=parseFloat(r.iznos)||0; bilo=true;
+      } else ostaju.push(r);
+    }
+    if (bilo) TD.razno[m]=ostaju.length ? ostaju : [{datum:'',iznos:0,tvrtka:'',vpl:'',placeno:''}];
+  }
+  // pravilo knjiženja: Grenke → Leasing aparati (korisnikovo drugačije pravilo se ne dira,
+  // osim ako Grenke šalje baš u Ostale troškove — to je ono što se ovdje mijenja)
+  var pravilo=false, imaPravilo=false;
+  PN_RULES.forEach(function(x){
+    if (x.ugr || pnPraviloTekst(x.partner).indexOf('grenke')<0) return;
+    imaPravilo=true;
+    if (x.kat==='razno') { x.kat=kljuc; pravilo=true; }
+  });
+  if (!imaPravilo) { PN_RULES.push({partner:'GRENKE', kat:kljuc}); pravilo=true; }
+  if (pravilo) savePnRules();
+  if (!novaRubrika && !pomaknuto && !pravilo) return gotovo(null);
+  syncTDtoP('razno'); syncTDtoP(kljuc);
+  saveAll();                               // pn_td, pn_rows, pn_custom_map, pn_p i pn_p_full
+  return gotovo({kljuc:kljuc, novaRubrika:novaRubrika, pomaknuto:pomaknuto, iznos:Math.round(iznosUk*100)/100});
+}
+
 // VAŽNO: jednokratni ispravci smiju se pokrenuti tek NAKON povlačenja iz oblaka.
 // Ako se pokrenu prije, uređaj sa zastarjelom kopijom označi svoje stanje kao
 // najnovije, pa pri sljedećem slanju pregazi ispravnu kopiju s drugog uređaja.
@@ -9826,6 +9923,20 @@ function pnJednokratniIspravci(){
                 '\n\nPovrat ne ulazi u tro\u0161kove ni u rezultat; umanjuje otvoreno stanje pozajmica.'+
                 (_pv.potvrdjeno?'':'\n\nU nov\u010dani tijek u\u0107i \u0107e kao odljev \u010dim se potvrdi izvodom (uvoz izvoda od 15.12. ili gumb Potvrdi u Cash flowu).'),
                 {title:'Povrat pozajmice'});
+      }
+    } catch(e){}
+    try {
+      var _ls=pnLeasingMigracija();
+      if (_ls) {
+        try { if (typeof buildTopTroskovi==='function') buildTopTroskovi(); } catch(e8){}
+        try { if (document.getElementById('cS') && typeof refreshCharts==='function') refreshCharts(); } catch(e9){}
+      }
+      if (_ls && typeof pnAlert==='function') {
+        pnAlert((_ls.novaRubrika?'Dodana je nova rubrika \u201eLeasing aparati\u201d (Fiksni tro\u0161kovi).':'Rubrika leasinga je ve\u0107 postojala.')+
+                (_ls.pomaknuto?('\n\nIz Ostalih tro\u0161kova u nju '+(_ls.pomaknuto===1?'je premje\u0161ten 1 Grenke ra\u010dun':('su premje\u0161tena '+_ls.pomaknuto+' Grenke ra\u010duna'))+
+                                ', ukupno '+fmt2(_ls.iznos)+' EUR. Svaki je ostao u svom mjesecu, s istim rokom pla\u0107anja.'):'')+
+                '\n\nNovi Grenke ra\u010duni ubudu\u0107e se sami svrstavaju u Leasing aparati. Ukupni tro\u0161kovi se ne mijenjaju \u2014 mijenja se samo rubrika.',
+                {title:'Leasing aparati'});
       }
     } catch(e){}
     osvjezi=true;
@@ -10223,28 +10334,29 @@ function switchTab(id) {
     }
   } catch(e) {}
 
-  var existingIds={};
-  for (var _ei=0;_ei<ALL_TABS.length;_ei++) existingIds[ALL_TABS[_ei].id]=true;
-  for (var _ri=0;_ri<ROWS.length;_ri++) {
-    var _r=ROWS[_ri];
-    if (!existingIds[_r.key] && (_r.key.indexOf('custom_')===0)) {
-      if (!TC[_r.key]) TC[_r.key]='#0891b2';
-      ALL_TABS.push({id:_r.key, lbl:_r.lbl});
-      // Inicijaliziraj TD (12 mjeseci, svaki s jednim praznim retkom)
-      if (!TD[_r.key]) {
-        TD[_r.key]=[];
-        for(var _m=0;_m<12;_m++) TD[_r.key].push([{datum:'',iznos:0,tvrtka:'',vpl:'',placeno:''}]);
-      }
-      // Inicijaliziraj TS (aktivni mjesec = 0)
-      if (TS[_r.key]===undefined) TS[_r.key]=(typeof PN_MJ_SAD!=='undefined'?PN_MJ_SAD:0);
-      // Dodaj u TAB_TO_P
-      TAB_TO_P[_r.key]=_r.key;
-      // Kreiraj tab pane div u HTML-u
-      pnOsigurajStranicu(_r.key);
-      existingIds[_r.key]=true;
-    }
-  }
+  for (var _ri=0;_ri<ROWS.length;_ri++) pnPrijaviVlastituRubriku(ROWS[_ri]);
 })();
+// Vlastita rubrika (ključ custom_…) postaje prava rubrika: ulazi u popis rubrika, dobiva
+// boju, tablicu transakcija po mjesecima, vezu na redak RDG-a i svoju stranicu.
+// Poziva se pri pokretanju za sve zatečene, a od v176 i kad rubriku doda sama aplikacija.
+function pnPrijaviVlastituRubriku(_r){
+  if (!_r || !_r.key || String(_r.key).indexOf('custom_')!==0) return false;
+  for (var _ei=0;_ei<ALL_TABS.length;_ei++) if (ALL_TABS[_ei].id===_r.key) return false;
+  if (!TC[_r.key]) TC[_r.key]=(_r.key===PN_LEASING_KLJUC ? '#007aff' : '#0891b2');
+  ALL_TABS.push({id:_r.key, lbl:_r.lbl});
+  // Inicijaliziraj TD (12 mjeseci, svaki s jednim praznim retkom)
+  if (!TD[_r.key]) {
+    TD[_r.key]=[];
+    for(var _m=0;_m<12;_m++) TD[_r.key].push([{datum:'',iznos:0,tvrtka:'',vpl:'',placeno:''}]);
+  }
+  // Inicijaliziraj TS (aktivni mjesec)
+  if (TS[_r.key]===undefined) TS[_r.key]=(typeof PN_MJ_SAD!=='undefined'?PN_MJ_SAD:0);
+  // Dodaj u TAB_TO_P
+  TAB_TO_P[_r.key]=_r.key;
+  // Kreiraj tab pane div u HTML-u
+  pnOsigurajStranicu(_r.key);
+  return true;
+}
 
 // ── SVG IKONE (DYS stil) ──
 function I(p){ return '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">'+p+'</svg>'; }
