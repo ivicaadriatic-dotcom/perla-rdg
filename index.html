@@ -1380,7 +1380,7 @@ body.mob #tab-transakcije .chip::after{display:none}
     </div>
   </div>
   <div id="nav"></div>
-  <div class="side-f">&#169; Perla Note 2026 &middot; <span id="verOznaka">v178</span></div>
+  <div class="side-f">&#169; Perla Note 2026 &middot; <span id="verOznaka">v179</span></div>
 </div>
 <div id="main">
 <div id="sideOverlay" onclick="toggleSidebar()"></div>
@@ -1831,7 +1831,7 @@ if (typeof Chart !== 'undefined') {
 // ═══════════════════════════════════════════
 // GLOBALS
 // ═══════════════════════════════════════════
-var PN_VERZIJA = 'v178';   // \u2190 podi\u0107i uz svaku novu inacicu (mora se slagati s VERZIJA u sw.js)
+var PN_VERZIJA = 'v179';   // \u2190 podi\u0107i uz svaku novu inacicu (mora se slagati s VERZIJA u sw.js)
 try { document.getElementById('verOznaka').textContent = PN_VERZIJA; } catch(e) {}   // oznaka u kutu uvijek prati PN_VERZIJA
 var MONTHS = ['I','II','III','IV','V','VI','VII','VIII','IX','X','XI','XII'];
 var MNAMES = ['Sije\u010danj','Velja\u010da','O\u017eujak','Travanj','Svibanj','Lipanj','Srpanj','Kolovoz','Rujan','Listopad','Studeni','Prosinac'];
@@ -3870,13 +3870,46 @@ var CRM_ARTIKLI = [
   {name:'Chocolate Jaffa',        iznos:437.40,  kom:162},
   {name:'Dubai Style Chocolate',  iznos:421.20,  kom:156}
 ];
-var ARTIKLI_COLORS = ['#af52de','#007aff','#ff9500','#34c759','#32ade6','#ffcc00','#ff3b30','#30b0c7','#5856d6','#ff2d55'];
+var ARTIKLI_COLORS = ['#af52de','#007aff','#ff9500','#34c759','#32ade6','#ffcc00','#ff3b30','#30b0c7','#5856d6','#ff2d55',
+  '#a2845e','#00c7be','#bf5af2','#ff6482','#64d2ff','#8e8e93','#d4a017','#248a3d'];   // v179: 18 boja, prvih 10 kao dosad
 // Sluzbeni nazivi artikala (kao na sluzbenoj web platformi) - svi unosi se automatski svode na njih
-var SLUZBENI_ARTIKLI = ['Vanilla Madagascar','Swiss Chocolate Supreme','Chocolate Hazelnut','Cookies and cream','Strawberry','Chocolate Banana','Chocolate Jaffa','Dubai Style Chocolate'];
+var SLUZBENI_ARTIKLI = ['Vanilla Madagascar','Swiss Chocolate Supreme','Chocolate Hazelnut','Cookies and cream','Strawberry','Chocolate Banana','Chocolate Jaffa','Dubai Style Chocolate',
+  // v179: artikli novih aparata (VS-002, VS-003). Sustav aparata piše „Vanilla Madagascar + Creatine" — to je isti artikl.
+  'Vanilla Madagascar Creatine','Chocolate Hazelnut Creatine','Swiss Chocolate Supreme Creatine','Cookies and Cream Creatine','Strawberry Creatine',
+  'Creatine Monohydrate','Cre-Amino Lemon Cola','Marine Collagen Raspberry','N.O.KO Pre-Workout'];
+// Asortiman novih aparata s cijenom po komadu (EUR). Prvi aparat (VS-001) ostaje na svom dosadašnjem popisu.
+var PN_ASORTIMAN_NOVI = [
+  {name:'Vanilla Madagascar', cijena:2.90}, {name:'Chocolate Hazelnut', cijena:2.90}, {name:'Swiss Chocolate Supreme', cijena:2.90},
+  {name:'Cookies and cream', cijena:2.90}, {name:'Strawberry', cijena:2.90},
+  {name:'Vanilla Madagascar Creatine', cijena:3.40}, {name:'Chocolate Hazelnut Creatine', cijena:3.40}, {name:'Swiss Chocolate Supreme Creatine', cijena:3.40},
+  {name:'Cookies and Cream Creatine', cijena:3.40}, {name:'Strawberry Creatine', cijena:3.40},
+  {name:'Creatine Monohydrate', cijena:0.70}, {name:'Cre-Amino Lemon Cola', cijena:1.90}, {name:'Marine Collagen Raspberry', cijena:2.20}, {name:'N.O.KO Pre-Workout', cijena:2.50}
+];
+var PN_ASORTIMAN_PRVI = ['Vanilla Madagascar','Swiss Chocolate Supreme','Chocolate Hazelnut','Cookies and cream','Strawberry','Chocolate Banana','Chocolate Jaffa','Dubai Style Chocolate'];
+// Asortiman aparata: null = prvi aparat (popis kao dosad, bez cjenika); inače popis s cijenama
+function apAsortiman(apId){ return (!apId || apId==='ap_vs001') ? null : PN_ASORTIMAN_NOVI; }
+// Je li artikl na popisu tog aparata i koja mu je cijena (null = nema cjenika / nije na popisu)
+function apArtiklInfo(apId, naziv){
+  var c=pnSluzbeniNaziv(naziv), A=apAsortiman(apId);
+  if (!A) {
+    var ima=PN_ASORTIMAN_PRVI.indexOf(c)>=0 || CRM_ARTIKLI.some(function(a){ return pnSluzbeniNaziv(a.name)===c; });
+    return {naPopisu:ima, cijena:null};
+  }
+  for (var i=0;i<A.length;i++) if (A[i].name===c) return {naPopisu:true, cijena:A[i].cijena};
+  return {naPopisu:false, cijena:null};
+}
+// Nazivi artikala za padajuće izbornike: asortiman aparata u koji se unosi, inače dosadašnji popis
+function pnArtikliZaIzbor(){
+  var ap=(typeof apZaUnos==='function') ? apZaUnos() : null, A=ap ? apAsortiman(ap) : null;
+  return A ? A.map(function(a){ return a.name; }) : CRM_ARTIKLI.map(function(a){ return a.name; });
+}
 function pnKljucArtikla(n){ return String(n||'').toLowerCase().replace(/&/g,'and').replace(/[^a-z0-9\u00c0-\u024f]+/g,' ').trim(); }
 function pnSluzbeniNaziv(n){
-  var k=pnKljucArtikla(n);
-  for (var i=0;i<SLUZBENI_ARTIKLI.length;i++) if (pnKljucArtikla(SLUZBENI_ARTIKLI[i])===k) return SLUZBENI_ARTIKLI[i];
+  var k=pnKljucArtikla(n), i;
+  for (i=0;i<SLUZBENI_ARTIKLI.length;i++) if (pnKljucArtikla(SLUZBENI_ARTIKLI[i])===k) return SLUZBENI_ARTIKLI[i];
+  // isto bez razmaka i znakova („NOKO Pre Workout" = „N.O.KO Pre-Workout")
+  var k2=k.replace(/ /g,'');
+  if (k2) for (i=0;i<SLUZBENI_ARTIKLI.length;i++) if (pnKljucArtikla(SLUZBENI_ARTIKLI[i]).replace(/ /g,'')===k2) return SLUZBENI_ARTIKLI[i];
   return String(n||'').trim().replace(/\s+/g,' ');
 }
 // Spaja sve varijante istog naziva (velika/mala slova, razmaci) u sluzbeni naziv. Vraca broj spojenih kljuceva.
@@ -8165,7 +8198,8 @@ function ocrParseTable(rawText) {
 
 function ocrRenderPreview() {
   var today=window.EXCEL_SUGGESTED_DATE || ''; // ako je Excel raspon = 1 dan, ponudi ga; inace prazno (rucni odabir)
-  var artOpts=CRM_ARTIKLI.map(function(a){return '<option value="'+a.name+'">'+a.name+'</option>';}).join('');
+  var _izbor=pnArtikliZaIzbor();
+  var artOpts=_izbor.map(function(n){return '<option value="'+n+'">'+n+'</option>';}).join('');
   var html='<div style="padding:20px 22px;border-bottom:1px solid var(--sep2);display:flex;justify-content:space-between;align-items:center">'+
     '<div style="font-size:15px;font-weight:700">Prepoznate stavke sa slike ('+OCR_ROWS.length+')</div>'+
     '<button onclick="closeModal()" style="background:var(--surface2);border:none;width:28px;height:28px;border-radius:50%;cursor:pointer;font-size:14px">&#10005;</button></div>';
@@ -8189,7 +8223,9 @@ function ocrRenderPreview() {
       var r=OCR_ROWS[i];
       html+='<tr style="border-top:1px solid var(--sep2)">';
       html+='<td style="padding:6px"><input type="checkbox" class="ocrChk" data-i="'+i+'" '+(r.ukljuci?'checked':'')+'></td>';
-      html+='<td style="padding:6px"><select class="ocrNaziv" data-i="'+i+'" style="width:100%;padding:4px;font-size:11px;border:1px solid var(--sep);border-radius:6px">'+artOpts.replace('value="'+r.naziv+'"','value="'+r.naziv+'" selected')+'</select></td>';
+      var _imaNaz=_izbor.indexOf(r.naziv)>=0;
+      var _novaOpc=_imaNaz ? '' : '<option value="'+pnEscH(r.naziv)+'" selected>'+pnEscH(r.naziv)+' (nije na popisu aparata)</option>';
+      html+='<td style="padding:6px"><select class="ocrNaziv" data-i="'+i+'" style="width:100%;padding:4px;font-size:11px;border:1px solid var(--sep);border-radius:6px">'+_novaOpc+artOpts.replace('value="'+r.naziv+'"','value="'+r.naziv+'" selected')+'</select></td>';
       html+='<td style="padding:6px"><input type="number" class="ocrKom" data-i="'+i+'" value="'+r.kom+'" style="width:55px;padding:4px;font-size:11px;border:1px solid var(--sep);border-radius:6px;text-align:center"></td>';
       html+='<td style="padding:6px"><input type="text" class="ocrIznos" data-i="'+i+'" value="'+String(r.iznos).replace('.',',')+'" style="width:65px;padding:4px;font-size:11px;border:1px solid var(--sep);border-radius:6px;text-align:right"></td>';
       html+='<td style="padding:6px"><button onclick="ocrObrisiRedak('+i+')" style="background:var(--red-bg);color:var(--red);border:none;width:22px;height:22px;border-radius:5px;cursor:pointer;font-size:11px">&#10005;</button></td>';
@@ -8267,7 +8303,8 @@ function ocrPotvrdiUvoz() {
 
 // ── UVOZ EXCEL IZVOZA S VENDING PLATFORME (najpouzdanije - pravi brojevi, bez OCR-a) ──
 function unosIzExcela() {
-  if (!apZaUnos()) { apTraziOdabir(); return; }
+  // v179: zbirna tablica (stupac Machine Number / Machine Name) sama kaže kojem aparatu što pripada,
+  // pa se aparat ne mora birati unaprijed. Tablica bez tog stupca i dalje traži odabrani aparat (nakon čitanja).
   var inp=document.createElement('input');
   inp.type='file'; inp.accept='.xlsx,.xls,.csv';
   inp.style.cssText='position:fixed;left:-9999px;top:-9999px;opacity:0';
@@ -8335,17 +8372,29 @@ function excelParseVendingReport(rows) {
   window.EXCEL_RANGE_WARNING = (sd && ed && sd!==ed) ? (sd+' \u2192 '+ed) : null;
 
   // 2. Pronadji redak zaglavlja tablice (sadrzi "Goods Name")
-  var headerIdx=-1, colGoods=-1, colKom=-1, colIznos=-1;
+  var headerIdx=-1, colGoods=-1, colKom=-1, colIznos=-1, colStroj=-1, colStrojNaziv=-1;
+  var ukupnoUTablici=null;                       // „Total Amount" iz zaglavlja tablice, za kontrolu zbroja
   for (var i2=0;i2<rows.length;i2++) {
     var r2=rows[i2];
+    colStroj=-1; colStrojNaziv=-1;
     for (var j2=0;j2<r2.length;j2++) {
       var cellL=String(r2[j2]).toLowerCase().replace(/\s+/g,' ').trim();
       if (/goods\s*name/.test(cellL)) { headerIdx=i2; colGoods=j2; }
       if (/completed/.test(cellL)) colKom=j2;
       if (/transaction\s*amount/.test(cellL)) colIznos=j2;
+      if (/machine\s*(number|no\.?|id|code)\b/.test(cellL)) colStroj=j2;
+      if (/machine\s*name/.test(cellL)) colStrojNaziv=j2;
+      if (/^total\s*amount/.test(cellL) && ukupnoUTablici===null) {
+        var _tu=(rows[i2+1] && rows[i2+1][j2]!==undefined) ? rows[i2+1][j2] : r2[j2+1];
+        var _tn=(typeof _tu==='number') ? _tu : parseFloat(String(_tu==null?'':_tu).replace(/\s/g,'').replace(',','.'));
+        if (!isNaN(_tn)) ukupnoUTablici=Math.round(_tn*100)/100;
+      }
     }
     if (colGoods>=0 && colKom>=0 && colIznos>=0) { headerIdx=i2; break; }
   }
+  var viseAparata = (colStroj>=0 || colStrojNaziv>=0);
+  window.EXCEL_UKUPNO = ukupnoUTablici;
+  if (!viseAparata && typeof apZaUnos==='function' && !apZaUnos()) { apTraziOdabir(); return; }
   if (headerIdx<0 || colGoods<0 || colKom<0 || colIznos<0) {
     alert('Nije prona\u0111ena o\u010dekivana struktura tablice (Goods Name / Number Of Completed Orders / Transaction Amount). Provjerite format datoteke.');
     return;
@@ -8358,19 +8407,241 @@ function excelParseVendingReport(rows) {
     if (!naziv) continue;
     // Uskladi naziv case-insensitive s postojecim popisom artikala (Excel platforma ponekad koristi drugaciji zapis velikih/malih slova)
     var canon = CRM_ARTIKLI.filter(function(a){ return a.name.toLowerCase()===naziv.toLowerCase(); })[0];
-    if (canon) naziv = canon.name;
+    if (canon) naziv = canon.name; else naziv = pnSluzbeniNaziv(naziv);     // v179: i artikli novih aparata dobivaju službeni naziv
     var kom=parseInt(dr[colKom],10);
     var iznosRaw=dr[colIznos];
     var iznos = typeof iznosRaw==='number' ? iznosRaw : parseFloat(String(iznosRaw).replace(',','.'));
     if (isNaN(kom)||isNaN(iznos)||kom<=0) continue;
-    OCR_ROWS.push({naziv:naziv, kom:kom, iznos:Math.round(iznos*100)/100, ukljuci:true});
+    var _red={naziv:naziv, kom:kom, iznos:Math.round(iznos*100)/100, ukljuci:true};
+    if (viseAparata) {
+      _red.stroj = colStroj>=0 ? String(dr[colStroj]==null?'':dr[colStroj]).trim() : '';
+      _red.strojNaziv = colStrojNaziv>=0 ? String(dr[colStrojNaziv]==null?'':dr[colStrojNaziv]).trim() : '';
+    }
+    OCR_ROWS.push(_red);
   }
 
   if (!OCR_ROWS.length) {
     alert('Nije prona\u0111en nijedan redak s podacima u datoteci.');
     return;
   }
+  if (viseAparata) { exvPripremi(); return; }
   ocrRenderPreview();
+}
+
+// ── UVOZ ZBIRNE EXCEL TABLICE: jedan izvoz za sve aparate, prihod se sam razdvaja po aparatu (v179) ──
+// Svaki redak tablice nosi broj stroja (Machine Number) i naziv (Machine Name). Aparat se prepoznaje po
+// polju „Broj stroja" iz registra aparata; dok ono nije upisano, predlaže se po nazivu i korisnik potvrđuje.
+var EXV = null;      // {strojevi:[{kljuc,broj,naziv,apId,kako,akcija,redci,kom,iznos}], datum}
+function pnEscH(t){ return String(t==null?'':t).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;').replace(/'/g,'&#39;'); }
+function exvNorm(t){
+  t=String(t||'').toLowerCase();
+  try { t=t.normalize('NFD').replace(/[\u0300-\u036f]/g,''); } catch(e){}
+  return t.replace(/\u0111/g,'d').replace(/[^a-z0-9]+/g,' ').trim();
+}
+function exvBrojNorm(t){ return String(t||'').toUpperCase().replace(/\s+/g,''); }
+function exvPripremi(){
+  var poKljucu={}, red=[];
+  OCR_ROWS.forEach(function(r){
+    var k=exvBrojNorm(r.stroj)||('N:'+exvNorm(r.strojNaziv));
+    if (!poKljucu[k]) { poKljucu[k]={kljuc:k, broj:r.stroj||'', naziv:r.strojNaziv||'', apId:'', kako:'', akcija:'uvezi', redci:[], kom:0, iznos:0}; red.push(poKljucu[k]); }
+    var s=poKljucu[k];
+    if (!s.naziv && r.strojNaziv) s.naziv=r.strojNaziv;
+    // isti artikl dvaput za isti aparat (npr. „Cookies and Cream" i „Cookies and cream") zbraja se u jedan redak
+    var naz=pnSluzbeniNaziv(r.naziv), post=null;
+    for (var i=0;i<s.redci.length;i++) if (s.redci[i].naziv===naz) { post=s.redci[i]; break; }
+    if (!post) { post={naziv:naz, kom:0, iznos:0}; s.redci.push(post); }
+    post.kom+=r.kom; post.iznos=Math.round((post.iznos+r.iznos)*100)/100;
+    s.kom+=r.kom; s.iznos=Math.round((s.iznos+r.iznos)*100)/100;
+  });
+  // 1) po broju stroja iz registra
+  var zauzet={};
+  red.forEach(function(s){
+    var b=exvBrojNorm(s.broj); if (!b) return;
+    for (var i=0;i<APARATI.length;i++) {
+      var a=APARATI[i];
+      if (zauzet[a.id]) continue;
+      if (exvBrojNorm(a.strojBroj)===b || exvBrojNorm(a.uvozBroj)===b) { s.apId=a.id; s.kako='broj'; zauzet[a.id]=1; break; }
+    }
+  });
+  // 2) po nazivu: prvo jednoznačni, pa ono što nakon toga ostane jednoznačno („Joker" → JOKER GYM kad je JOKER MEJAŠI već uzeo „Mejasi")
+  var ide=true;
+  while (ide) {
+    ide=false;
+    red.forEach(function(s){
+      if (s.apId) return;
+      var n=exvNorm(s.naziv); if (!n) return;
+      var kand=APARATI.filter(function(a){
+        if (zauzet[a.id]) return false;
+        var t=' '+exvNorm([a.oznaka,a.lokacija,a.prostor].join(' '))+' ';
+        return t.indexOf(' '+n+' ')>=0;
+      });
+      if (kand.length===1) { s.apId=kand[0].id; s.kako='naziv'; zauzet[kand[0].id]=1; ide=true; }
+    });
+  }
+  // redoslijed u pregledu: po oznaci aparata (VS-001, VS-002, …); neprepoznati strojevi na kraju, redom iz tablice
+  red.forEach(function(s, i){ s._rb=i; });
+  red.sort(function(a, b){
+    var A=a.apId ? apNadji(a.apId) : null, B=b.apId ? apNadji(b.apId) : null;
+    if (A && !B) return -1;
+    if (!A && B) return 1;
+    if (A && B) {
+      var c=String(A.oznaka||'').localeCompare(String(B.oznaka||''), 'hr', {numeric:true, sensitivity:'base'});
+      if (c) return c;
+    }
+    return a._rb-b._rb;
+  });
+  EXV={strojevi:red, datum:window.EXCEL_SUGGESTED_DATE||''};
+  exvPregled();
+}
+function exvDatumDijelovi(){
+  var d=(EXV&&EXV.datum)||''; var m=String(d).match(/^(\d{4})-(\d{2})-(\d{2})$/);
+  return m ? {g:parseInt(m[1],10), mo:parseInt(m[2],10)-1, dd:parseInt(m[3],10)} : null;
+}
+function exvPostojece(apId){
+  var d=exvDatumDijelovi(); if (!d || !apId) return 0;
+  var a=DAILY_ART_AP[apId]; var dan=a && a[d.mo] && a[d.mo][d.dd]; if (!dan) return 0;
+  var z=0; for (var k in dan) z+=(+dan[k][1]||0);
+  return Math.round(z*100)/100;
+}
+function exvPregled(){
+  if (!EXV) return;
+  var S=EXV.strojevi, uk=0, ukKom=0;
+  S.forEach(function(s){ uk+=s.iznos; ukKom+=s.kom; });
+  uk=Math.round(uk*100)/100;
+  var d=exvDatumDijelovi();
+  var godKnj=(typeof PN_GOD!=='undefined') ? PN_GOD : 2026;
+  var h='<div style="padding:20px 22px;border-bottom:1px solid var(--sep2);display:flex;justify-content:space-between;align-items:center">'+
+    '<div><div style="font-size:11px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--blue,#007aff)">Uvoz Excel tablice</div>'+
+    '<div style="font-size:16px;font-weight:700">Prihod po aparatima ('+S.length+')</div></div>'+
+    '<button onclick="closeModal()" style="background:var(--surface2);border:none;width:28px;height:28px;border-radius:50%;cursor:pointer;font-size:14px">&#10005;</button></div>';
+  h+='<div style="padding:16px 22px">';
+  if (window.EXCEL_RANGE_WARNING) {
+    h+='<div style="background:var(--red-bg);color:var(--red);border-radius:8px;padding:9px 12px;font-size:11.5px;margin-bottom:12px">Ova tablica pokriva raspon <b>'+pnEscH(window.EXCEL_RANGE_WARNING)+'</b> (vi\u0161e dana zajedno). Iznosi bi bili uneseni kao zbroj na odabrani datum. Za to\u010dnu dnevnu evidenciju izvezite jedan dan.</div>';
+  }
+  h+=mField('Datum prodaje', '<input type="date" id="exvDatum" value="'+pnEscH(EXV.datum)+'" style="'+MFIELD_STYLE+'" onchange="EXV.datum=this.value; exvPregled()">');
+  if (d && d.g!==godKnj) {
+    h+='<div style="background:var(--red-bg);color:var(--red);border-radius:8px;padding:9px 12px;font-size:11.5px;margin-bottom:12px">Datum je u '+d.g+'. godini, a knjiga je za '+godKnj+'. Ovaj uvoz se ne mo\u017ee spremiti, jer bi prihod zavr\u0161io u '+godKnj+'. godini.</div>';
+  }
+  var zbrojOk=(typeof window.EXCEL_UKUPNO==='number') ? (Math.abs(window.EXCEL_UKUPNO-uk)<0.005) : null;
+  S.forEach(function(s, i){
+    var ap=s.apId ? apNadji(s.apId) : null;
+    var post=exvPostojece(s.apId);
+    var isto=post>0 && Math.abs(post-s.iznos)<0.005;
+    if (post>0 && s.akcija==='uvezi') s.akcija = isto ? 'preskoci' : 'zamijeni';     // ne zbrajaj naslijepo na već uneseni dan
+    if (!(post>0) && (s.akcija==='zamijeni' || s.akcija==='dodaj')) s.akcija='uvezi';
+    var opc='<option value="">\u2014 odaberite aparat \u2014</option>'+APARATI.map(function(a){
+      return '<option value="'+pnEscH(a.id)+'"'+(a.id===s.apId?' selected':'')+'>'+pnEscH(a.oznaka+' \u00b7 '+a.lokacija)+'</option>'; }).join('');
+    var kako = !s.apId ? '<span style="color:var(--red);font-weight:600">nije prepoznat \u2014 odaberite aparat</span>'
+      : (s.kako==='broj' ? '<span style="color:var(--green)">prepoznat po broju stroja</span>'
+      : (s.kako==='naziv' ? '<span style="color:#b45309;font-weight:600">prijedlog po nazivu \u2014 provjerite</span>' : '<span style="color:var(--label3)">odabrano ru\u010dno</span>'));
+    h+='<div style="border:1px solid var(--sep2);border-radius:12px;padding:12px 14px;margin-bottom:10px'+(s.akcija==='preskoci'?';opacity:.72':'')+'">';
+    h+='<div style="display:flex;justify-content:space-between;gap:10px;align-items:baseline;flex-wrap:wrap">'+
+       '<div style="font-size:13.5px;font-weight:700">'+pnEscH(s.naziv||'(bez naziva)')+(s.broj?' <span style="font-weight:500;color:var(--label3)">\u00b7 '+pnEscH(s.broj)+'</span>':'')+'</div>'+
+       '<div style="font-size:13.5px;font-weight:700;white-space:nowrap">'+s.kom+' kom \u00b7 '+fmt2(s.iznos)+' EUR</div></div>';
+    h+='<div style="display:flex;gap:8px;align-items:center;margin-top:8px;flex-wrap:wrap">'+
+       '<span style="font-size:11.5px;color:var(--label3)">ide u aparat</span>'+
+       '<select onchange="exvOdaberiAparat('+i+',this.value)" style="flex:1;min-width:170px;padding:7px 9px;font-size:12.5px;border:1px solid var(--sep);border-radius:8px;font-family:inherit">'+opc+'</select></div>';
+    h+='<div style="font-size:11px;margin-top:5px">'+kako+'</div>';
+    if (post>0) {
+      h+='<div style="background:var(--orange-bg,#fff7ed);color:#92400e;border-radius:8px;padding:8px 10px;font-size:11.5px;margin-top:8px">'+
+         'Za '+pnEscH(exvDatumHr())+' u aparatu '+pnEscH(ap?ap.oznaka:'')+' ve\u0107 je uneseno <b>'+fmt2(post)+' EUR</b>'+(isto?' \u2014 isti iznos kao u tablici.':'.')+
+         '<div style="margin-top:6px"><select onchange="exvAkcija('+i+',this.value)" style="padding:6px 8px;font-size:12px;border:1px solid var(--sep);border-radius:8px;font-family:inherit">'+
+         '<option value="preskoci"'+(s.akcija==='preskoci'?' selected':'')+'>Presko\u010di \u2014 ostavi kako je</option>'+
+         '<option value="zamijeni"'+(s.akcija==='zamijeni'?' selected':'')+'>Zamijeni taj dan podacima iz tablice</option>'+
+         '<option value="dodaj"'+(s.akcija==='dodaj'?' selected':'')+'>Dodaj na postoje\u0107e</option></select></div></div>';
+    }
+    // kontrola: je li artikl na popisu tog aparata i odgovara li iznos cjeniku (kom × cijena)
+    var nIzvan=0, nCijena=0, imaCjenik=!!(s.apId && apAsortiman(s.apId));
+    var redHtml=s.redci.map(function(r){
+      var nap='';
+      if (s.apId) {
+        var inf=apArtiklInfo(s.apId, r.naziv);
+        if (!inf.naPopisu) { nIzvan++; nap='nije na popisu ovog aparata'; }
+        else if (inf.cijena!=null && Math.abs(r.iznos-r.kom*inf.cijena)>0.005) { nCijena++; nap='po cjeniku '+r.kom+' \u00d7 '+fmt2(inf.cijena)+' = '+fmt2(r.kom*inf.cijena)+' EUR'; }
+      }
+      return '<tr style="border-top:1px solid var(--sep2)"><td style="padding:4px 2px">'+pnEscH(r.naziv)+(nap?'<div style="font-size:10.5px;color:#b45309;font-weight:600">'+nap+'</div>':'')+'</td><td style="padding:4px 2px;text-align:right;white-space:nowrap;vertical-align:top">'+r.kom+' kom</td><td style="padding:4px 2px;text-align:right;white-space:nowrap;vertical-align:top">'+fmt2(r.iznos)+' EUR</td></tr>'; }).join('');
+    if (s.apId) {
+      if (nIzvan || nCijena) h+='<div style="font-size:11px;margin-top:5px;color:#b45309;font-weight:600">'+
+        (nIzvan ? (nIzvan+' '+izvMn(nIzvan,'artikl nije','artikla nisu','artikala nije')+' na popisu ovog aparata') : '')+(nIzvan&&nCijena?' \u00b7 ':'')+
+        (nCijena ? (nCijena+' '+izvMn(nCijena,'iznos odstupa','iznosa odstupaju','iznosa odstupa')+' od cjenika') : '')+' \u2014 pogledajte artikle</div>';
+      else h+='<div style="font-size:11px;margin-top:5px;color:var(--green)">'+(imaCjenik ? 'Svi artikli su na popisu aparata, iznosi odgovaraju cjeniku' : 'Svi artikli su na popisu aparata')+'</div>';
+    }
+    h+='<details style="margin-top:8px"'+((nIzvan||nCijena)?' open':'')+'><summary style="font-size:11.5px;color:var(--label2);cursor:pointer">Artikli ('+s.redci.length+')</summary>'+
+       '<table style="width:100%;font-size:12px;margin-top:6px">'+redHtml+'</table></details>';
+    h+='</div>';
+  });
+  h+='<div style="display:flex;justify-content:space-between;padding:10px 4px;margin-top:4px;border-top:2px solid var(--sep);font-weight:700;font-size:13.5px"><span>Ukupno u tablici</span><span>'+ukKom+' kom \u00b7 '+fmt2(uk)+' EUR</span></div>';
+  if (zbrojOk===true) h+='<div style="font-size:11.5px;color:var(--green)">Zbroj po aparatima sla\u017ee se s ukupnim iznosom iz tablice ('+fmt2(window.EXCEL_UKUPNO)+' EUR).</div>';
+  if (zbrojOk===false) h+='<div style="font-size:11.5px;color:var(--red);font-weight:600">Zbroj redaka ('+fmt2(uk)+' EUR) ne sla\u017ee se s ukupnim iznosom iz tablice ('+fmt2(window.EXCEL_UKUPNO)+' EUR). Provjerite tablicu prije uvoza.</div>';
+  h+='</div>';
+  h+='<div style="padding:14px 22px;border-top:1px solid var(--sep2);display:flex;justify-content:flex-end;gap:8px">'+
+     '<button class="hbtn" onclick="closeModal()">Odustani</button>'+
+     '<button class="hbtn" style="background:var(--nav-600);color:#fff" onclick="exvPotvrdi()">Uvezi po aparatima</button></div>';
+  var ovl=document.querySelector('.pnOvl');
+  if (ovl) { var st=ovl.querySelector('.pnModal').scrollTop; ovl.querySelector('.pnModal').innerHTML=h; ovl.querySelector('.pnModal').style.maxWidth='560px'; ovl.querySelector('.pnModal').scrollTop=st; }
+  else { openModal(h); var o2=document.querySelector('.pnOvl'); if (o2) o2.querySelector('.pnModal').style.maxWidth='560px'; }
+}
+function exvDatumHr(){ var d=exvDatumDijelovi(); return d ? (('0'+d.dd).slice(-2)+'.'+('0'+(d.mo+1)).slice(-2)+'.'+d.g+'.') : ''; }
+function exvOdaberiAparat(i, apId){
+  if (!EXV || !EXV.strojevi[i]) return;
+  var s=EXV.strojevi[i]; s.apId=apId||''; s.kako=apId?'rucno':''; s.akcija='uvezi';
+  exvPregled();
+}
+function exvAkcija(i, a){ if (EXV && EXV.strojevi[i]) { EXV.strojevi[i].akcija=a; exvPregled(); } }
+function exvPotvrdi(){
+  if (!EXV) return;
+  var d=exvDatumDijelovi();
+  var godKnj=(typeof PN_GOD!=='undefined') ? PN_GOD : 2026;
+  if (!d) { pnAlert('Odaberite datum prodaje prije uvoza.', {kind:'warn'}); return; }
+  if (d.g!==godKnj) { pnAlert('Datum je u '+d.g+'. godini, a knjiga je za '+godKnj+'. Uvoz nije spremljen.', {kind:'warn', title:'Druga godina'}); return; }
+  var S=EXV.strojevi, vid={}, i;
+  for (i=0;i<S.length;i++) {
+    if (S[i].akcija==='preskoci') continue;
+    if (!S[i].apId || !apNadji(S[i].apId)) { pnAlert('Za \u201e'+(S[i].naziv||S[i].broj)+'\u201c nije odabran aparat. Odaberite aparat ili za taj dio odaberite presko\u010di.', {kind:'warn', title:'Koji aparat?'}); return; }
+  }
+  for (i=0;i<S.length;i++) {
+    if (!S[i].apId) continue;
+    if (vid[S[i].apId]) { pnAlert('Dva stroja iz tablice upu\u0107ena su u isti aparat ('+apNadji(S[i].apId).oznaka+'). Svaki stroj mora imati svoj aparat.', {kind:'warn', title:'Isti aparat dvaput'}); return; }
+    vid[S[i].apId]=1;
+  }
+  var uvezeno=[], preskoceno=[], registar=false;
+  S.forEach(function(s){
+    var ap=s.apId ? apNadji(s.apId) : null;
+    // zapamti vezu stroj → aparat, da idući uvoz ide po broju stroja (i kad se ovaj dan preskače)
+    if (ap && s.broj) {
+      var b=exvBrojNorm(s.broj);
+      if (!String(ap.strojBroj||'').trim()) { ap.strojBroj=s.broj; registar=true; }
+      else if (exvBrojNorm(ap.strojBroj)!==b && exvBrojNorm(ap.uvozBroj)!==b) { ap.uvozBroj=s.broj; registar=true; }
+    }
+    if (s.akcija==='preskoci') { preskoceno.push((ap?ap.oznaka:(s.naziv||s.broj))); return; }
+    if (!DAILY_ART_AP[ap.id]) DAILY_ART_AP[ap.id]={};
+    var A=DAILY_ART_AP[ap.id];
+    if (!A[d.mo]) A[d.mo]={};
+    if (!A[d.mo][d.dd] || s.akcija==='zamijeni') A[d.mo][d.dd]={};
+    s.redci.forEach(function(r){
+      var dan=A[d.mo][d.dd];
+      if (!dan[r.naziv]) dan[r.naziv]=[0,0];
+      dan[r.naziv][0]+=r.kom;
+      dan[r.naziv][1]=Math.round((dan[r.naziv][1]+r.iznos)*100)/100;
+    });
+    pnNormalizirajArtikle(A);
+    uvezeno.push(ap.oznaka+' \u00b7 '+ap.lokacija+': '+fmt2(s.iznos)+' EUR');
+  });
+  if (registar) apSpremiRegistar();
+  try {
+    localStorage.setItem('pn_daily_artikli_ap', JSON.stringify(DAILY_ART_AP));
+    localStorage.setItem('pn_daily_artikli', JSON.stringify(apZbrojArtikala()));
+  } catch(e) {}
+  apPrimijeni(false);
+  saveDailyAndSync();
+  var datumHr=exvDatumHr();
+  EXV=null;
+  closeModal();
+  try { apOsvjeziSve(); } catch(e) {}
+  try { if (typeof buildArtikliChart==='function' && document.getElementById('cArtikli')) buildArtikliChart(); } catch(e) {}
+  pnAlert((uvezeno.length ? ('Uvezeno za '+datumHr+':\n\n'+uvezeno.join('\n')) : ('Za '+datumHr+' nije uvezeno ni\u0161ta.'))+
+          (preskoceno.length ? ('\n\nPresko\u010deno (ve\u0107 uneseno): '+preskoceno.join(', ')) : ''),
+          {title:'Prihod po aparatima', kind: uvezeno.length ? 'ok' : 'warn'});
 }
 
 // ── UVOZ ULAZNIH RAČUNA (pojedinačni PDF racun: OIB, broj racuna, datum, rok, iznos) ──
@@ -10707,8 +10978,9 @@ function prNoviArtikl(sel){
   });
 }
 function prihodSheet(o){
-  var opts=CRM_ARTIKLI.map(function(a){return '<option value="'+a.name.replace(/"/g,'&quot;')+'"'+(a.name===o.artikl?' selected':'')+'>'+a.name+'</option>';}).join('');
-  if (o.artikl && !CRM_ARTIKLI.some(function(a){return a.name===o.artikl;})) opts='<option selected>'+o.artikl+'</option>'+opts;
+  var _izb=pnArtikliZaIzbor();
+  var opts=_izb.map(function(n){return '<option value="'+n.replace(/"/g,'&quot;')+'"'+(n===o.artikl?' selected':'')+'>'+n+'</option>';}).join('');
+  if (o.artikl && _izb.indexOf(o.artikl)<0) opts='<option selected>'+o.artikl+'</option>'+opts;
   opts+='<option value="__novi__">+ Novi artikl\u2026</option>';
   var html=
     '<div class="rsf-grab"></div>'+
@@ -10738,7 +11010,7 @@ function prihodSheet(o){
 function unosPrihodForma(prefillDate) {
   if (!apZaUnos()) { apTraziOdabir(); return; }
   var today=prefillDate || '2026-09-'+String(new Date().getDate()).padStart(2,'0');
-  prihodSheet({kicker:'Novi prihod', datum:today, artikl:(CRM_ARTIKLI[0]||{}).name||'', kom:1, iznos:'', save:'potvrdiUnosPrihod()', saveLbl:'Spremi prihod'});
+  prihodSheet({kicker:'Novi prihod', datum:today, artikl:pnArtikliZaIzbor()[0]||'', kom:1, iznos:'', save:'potvrdiUnosPrihod()', saveLbl:'Spremi prihod'});
 }
 function urediArtiklUnos(dateISO, artikl) {
   var parts=dateISO.split('-'); var mo=parseInt(parts[1],10)-1, dd=parseInt(parts[2],10);
